@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Присоединиться к игре · ТВ + Телефон</title>
+  <style>
+    :root {
+      --bg: #0d131c;
+      --surface: #151e2b;
+      --border: #263549;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-ink: #07131d;
+      --danger: #ef4444;
+      --ok: #4ade80;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      color: var(--text);
+      background: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(56, 189, 248, 0.14), transparent 65%), var(--bg);
+      display: flex;
+      flex-direction: column;
+    }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 16px; background: rgba(21, 30, 43, 0.92); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 10; backdrop-filter: blur(8px);
+    }
+    .topbar-left { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+    .room-pill {
+      padding: 3px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em;
+      background: rgba(56, 189, 248, 0.16); color: var(--primary); border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .topbar-actions { display: flex; gap: 8px; }
+    .mini-btn {
+      border: 1px solid var(--border); background: #1c2838; color: var(--text);
+      border-radius: 9px; padding: 6px 11px; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none;
+    }
+    .mini-btn.accent { background: rgba(74, 222, 128, 0.15); border-color: rgba(74, 222, 128, 0.4); color: var(--ok); }
+    main {
+      flex: 1; width: min(560px, 100%); margin: 0 auto; padding: 18px 16px 32px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px; display: flex; flex-direction: column; gap: 12px;
+    }
+    h1 { margin: 0; font-size: 24px; line-height: 1.15; }
+    p { margin: 0; }
+    .muted { color: var(--muted); font-size: 14px; }
+    .err { color: #fca5a5; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: #cbd5e1; }
+    input[type="text"], input[type="number"] {
+      width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: #0c121b; color: var(--text); font-size: 16px; outline: none;
+    }
+    input:focus { border-color: var(--primary); }
+    .btn {
+      border: 0; border-radius: 12px; padding: 13px 16px; font-size: 15px; font-weight: 700;
+      cursor: pointer; background: var(--primary); color: var(--primary-ink); width: 100%;
+      transition: opacity 0.12s, transform 0.08s;
+    }
+    .btn:active:not(:disabled) { transform: scale(0.985); }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .btn.ghost { background: #1c2838; color: var(--text); border: 1px solid var(--border); }
+    .btn.danger { background: var(--danger); color: #fff; }
+    /* Scene Renderer */
+    #scene-root { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+    .sc-col { display: flex; flex-direction: column; max-width: 100%; }
+    .sc-row { display: flex; flex-direction: row; flex-wrap: wrap; max-width: 100%; }
+    .sc-stack { position: relative; display: inline-grid; place-items: center; }
+    .sc-stack > * { grid-area: 1 / 1; }
+    .sc-text { line-height: 1.3; word-break: break-word; text-align: center; }
+    .sc-s { font-size: 13px; }
+    .sc-m { font-size: 15px; }
+    .sc-l { font-size: 19px; }
+    .sc-xl { font-size: 24px; }
+    .sc-div { height: 1px; background: var(--border); width: 100%; margin: 6px 0; }
+    .sc-btn-wrap { width: 100%; }
+    .sc-row > .sc-btn-wrap { width: auto; flex: 0 1 auto; }
+    .sc-deck {
+      display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px;
+      padding: 6px 2px 10px; width: 100%;
+    }
+    .sc-deck > * { flex: 0 0 88%; scroll-snap-align: center; background: #121b27; border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    .sc-input-row { display: flex; gap: 8px; width: 100%; }
+    .sc-input-row input { flex: 1; }
+    .sc-input-row button { width: auto; white-space: nowrap; }
+    .sc-meeple {
+      width: 20px; height: 24px; border-radius: 50% 50% 4px 4px;
+      border: 2px solid #0b1017; box-shadow: 0 1px 4px rgba(0,0,0,0.6);
+    }
+    .sc-bandit {
+      display: flex; align-items: center; gap: 10px; padding: 8px 12px;
+      background: #121b27; border: 1px solid var(--border); border-radius: 10px; font-size: 13px;
+    }
+    .sc-dot { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
+    .status-line { font-size: 12px; color: var(--muted); text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-left">
+      <span>🎲</span>
+      <span id="top-title">Контроллер игры</span>
+      <span id="room-pill" class="room-pill" hidden></span>
+    </div>
+    <div class="topbar-actions">
+      <a id="open-app-btn" class="mini-btn accent" hidden>В приложение</a>
+      <button id="leave-btn" class="mini-btn" hidden>Выйти</button>
+    </div>
+  </div>
+
+  <main>
+    <section id="join-card" class="card">
+      <h1>Присоединиться к игре</h1>
+      <p class="muted" id="join-subtitle">Вы играете прямо в браузере — установка приложения не требуется.</p>
+      <div id="join-error" class="err" hidden></div>
+      <label>
+        Ваше имя
+        <input id="player-name" type="text" maxlength="24" placeholder="Например, Алекс" autocomplete="name" />
+      </label>
+      <details id="manual-box">
+        <summary class="muted" style="cursor:pointer;">Параметры комнаты (если без QR)</summary>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px;">
+          <label>Код комнаты<input id="room-input" type="text" maxlength="8" placeholder="AGA5" /></label>
+          <label>Адрес ТВ (host:port)<input id="host-input" type="text" placeholder="192.168.1.50:8081" /></label>
+        </div>
+      </details>
+      <button id="join-btn" class="btn">Войти в комнату</button>
+      <button id="try-app-btn" class="btn ghost" hidden>Открыть в установленном приложении</button>
+      <p class="status-line" id="conn-status"></p>
+    </section>
+
+    <section id="play-card" class="card" hidden>
+      <div id="scene-root"></div>
+    </section>
+  </main>
+
+  <script>
+  (() => {
+    const params = new URLSearchParams(location.search);
+    const roomParam = (params.get("room") || "").trim().toUpperCase();
+    const hostParam = (params.get("host") || "").trim();
+    const portParam = (params.get("port") || "8081").trim();
+    const relayParam = (params.get("relay") || "").trim();
+    const forceWeb = params.get("web") === "1";
+
+    const isAndroid = /Android/i.test(navigator.userAgent);
+    const appPackage = "com.boardgame.app";
+
+    function buildDeepLinkParams() {
+      const q = new URLSearchParams();
+      if (roomParam) q.set("room", roomParam);
+      if (hostParam) q.set("host", hostParam);
+      if (portParam) q.set("port", portParam);
+      if (relayParam) q.set("relay", relayParam);
+      return q.toString();
+    }
+
+    function buildAndroidIntentUrl() {
+      const qs = buildDeepLinkParams();
+      const fallbackUrl = new URL(location.href);
+      fallbackUrl.searchParams.set("web", "1");
+      return `intent://join?${qs}#Intent;scheme=boardgame;package=${appPackage};S.browser_fallback_url=${encodeURIComponent(fallbackUrl.toString())};end`;
+    }
+
+    // If opened on Android directly from a QR scan (not yet fallen back with ?web=1),
+    // immediately attempt to open the installed Android phone app via Chrome intent://.
+    // If the app is NOT installed, Chrome smoothly stays on S.browser_fallback_url (?web=1)!
+    if (isAndroid && roomParam && !forceWeb) {
+      const intentUrl = buildAndroidIntentUrl();
+      window.location.replace(intentUrl);
+    }
+
+    const joinCard = document.querySelector("#join-card");
+    const playCard = document.querySelector("#play-card");
+    const sceneRoot = document.querySelector("#scene-root");
+    const nameInput = document.querySelector("#player-name");
+    const roomInput = document.querySelector("#room-input");
+    const hostInput = document.querySelector("#host-input");
+    const manualBox = document.querySelector("#manual-box");
+    const joinBtn = document.querySelector("#join-btn");
+    const leaveBtn = document.querySelector("#leave-btn");
+    const openAppBtn = document.querySelector("#open-app-btn");
+    const tryAppBtn = document.querySelector("#try-app-btn");
+    const joinError = document.querySelector("#join-error");
+    const connStatus = document.querySelector("#conn-status");
+    const roomPill = document.querySelector("#room-pill");
+
+    nameInput.value = localStorage.getItem("bg-player-name") || "";
+    if (roomParam) {
+      roomInput.value = roomParam;
+      roomPill.textContent = roomParam;
+      roomPill.hidden = false;
+    } else {
+      manualBox.open = true;
+    }
+    if (hostParam) {
+      hostInput.value = hostParam.includes(":") ? hostParam : `${hostParam}:${portParam}`;
+    } else if (location.hostname) {
+      hostInput.value = `${location.hostname}:8081`;
+    }
+
+    if (isAndroid && roomParam) {
+      const intentUrl = buildAndroidIntentUrl();
+      openAppBtn.href = intentUrl;
+      openAppBtn.hidden = false;
+      tryAppBtn.hidden = false;
+      tryAppBtn.addEventListener("click", () => { window.location.href = intentUrl; });
+    }
+
+    let ws = null;
+    let relayMode = false;
+    let connectedToRoom = false;
+    let assets = {};
+    let loadedImages = new Map();
+    let pingTimer = null;
+    let fallbackTried = false;
+
+    function showError(msg) {
+      if (!msg) { joinError.hidden = true; joinError.textContent = ""; return; }
+      joinError.textContent = msg;
+      joinError.hidden = false;
+    }
+
+    function sendRaw(obj) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      if (relayMode) {
+        ws.send(JSON.stringify({ type: "relay-message", data: JSON.stringify(obj) }));
+      } else {
+        ws.send(JSON.stringify(obj));
+      }
+    }
+
+    function dispatchAction(action, payload) {
+      const act = payload === undefined ? { type: action } : { type: action, payload };
+      sendRaw({ type: "action", action: act });
+    }
+
+    function getImageObj(assetKey) {
+      const src = assets[assetKey];
+      if (!src) return null;
+      let cached = loadedImages.get(assetKey);
+      if (cached && cached.src === src) return cached;
+      const img = new Image();
+      img.src = src;
+      loadedImages.set(assetKey, img);
+      return img;
+    }
+
+    function alignCss(align) {
+      if (align === "start") return "flex-start";
+      if (align === "end") return "flex-end";
+      if (align === "stretch") return "stretch";
+      return "center";
+    }
+
+    function renderNode(node) {
+      if (!node || typeof node !== "object") return document.createTextNode("");
+      switch (node.kind) {
+        case "column": {
+          const el = document.createElement("div");
+          el.className = "sc-col";
+          el.style.gap = `${node.gap ?? 8}px`;
+          el.style.alignItems = alignCss(node.align);
+          for (const ch of node.children || []) el.appendChild(renderNode(ch));
+          return el;
+        }
+        case "row": {
+          const el = document.createElement("div");
+          el.className = "sc-row";
+          el.style.gap = `${node.gap ?? 8}px`;
+          el.style.alignItems = alignCss(node.align);
+          el.style.justifyContent = "center";
+          for (const ch of node.children || []) el.appendChild(renderNode(ch));
+          return el;
+        }
+        case "stack": {
+          const el = document.createElement("div");
+          el.className = "sc-stack";
+          for (const ch of node.children || []) el.appendChild(renderNode(ch));
+          return el;
+        }
+        case "card-deck": {
+          const el = document.createElement("div");
+          el.className = "sc-deck";
+          for (const ch of node.children || []) el.appendChild(renderNode(ch));
+          return el;
+        }
+        case "text": {
+          const el = document.createElement("div");
+          el.className = `sc-text sc-${node.size || "m"}`;
+          el.textContent = node.text ?? "";
+          if (node.color) el.style.color = node.color;
+          if (node.weight === "bold") el.style.fontWeight = "700";
+          return el;
+        }
+        case "button": {
+          const wrap = document.createElement("div");
+          wrap.className = "sc-btn-wrap";
+          const btn = document.createElement("button");
+          btn.className = `btn${node.variant === "ghost" ? " ghost" : node.variant === "danger" ? " danger" : ""}`;
+          btn.textContent = node.label ?? "";
+          btn.disabled = Boolean(node.disabled);
+          btn.addEventListener("click", () => dispatchAction(node.action, node.payload));
+          wrap.appendChild(btn);
+          return wrap;
+        }
+        case "input": {
+          const form = document.createElement("form");
+          form.className = "sc-input-row";
+          const inp = document.createElement("input");
+          inp.type = node.inputType === "number" ? "number" : "text";
+          inp.placeholder = node.placeholder || "";
+          inp.value = node.value || "";
+          const submit = document.createElement("button");
+          submit.type = "submit";
+          submit.className = "btn";
+          submit.textContent = node.submitLabel || "OK";
+          form.addEventListener("submit", (e) => {
+            e.preventDefault();
+            dispatchAction(node.action, inp.value);
+          });
+          form.append(inp, submit);
+          return form;
+        }
+        case "spacer": {
+          const el = document.createElement("div");
+          el.style.height = `${node.size ?? 16}px`;
+          el.style.width = `${node.size ?? 16}px`;
+          return el;
+        }
+        case "divider": {
+          const el = document.createElement("div");
+          el.className = "sc-div";
+          return el;
+        }
+        case "image": {
+          const w = Math.max(1, Number(node.width || 64));
+          const h = Math.max(1, Number(node.height || 64));
+          const canvas = document.createElement("canvas");
+          canvas.width = w * 2;
+          canvas.height = h * 2;
+          canvas.style.width = `${w}px`;
+          canvas.style.height = `${h}px`;
+          canvas.style.display = "block";
+          if (node.borderColor && node.borderWidth) {
+            canvas.style.border = `${node.borderWidth}px solid ${node.borderColor}`;
+          }
+          const drawImg = (img) => {
+            const c = canvas.getContext("2d");
+            c.clearRect(0, 0, canvas.width, canvas.height);
+            c.save();
+            c.translate(canvas.width / 2, canvas.height / 2);
+            if (node.rotation) c.rotate((node.rotation * Math.PI) / 180);
+            const sx = node.crop ? node.crop.x * img.naturalWidth : 0;
+            const sy = node.crop ? node.crop.y * img.naturalHeight : 0;
+            const sw = node.crop ? node.crop.width * img.naturalWidth : img.naturalWidth;
+            const sh = node.crop ? node.crop.height * img.naturalHeight : img.naturalHeight;
+            c.drawImage(img, sx, sy, sw, sh, -canvas.width / 2, -canvas.height / 2, canvas.width, canvas.height);
+            c.restore();
+          };
+          const img = getImageObj(node.asset);
+          if (img) {
+            if (img.complete && img.naturalWidth > 0) drawImg(img);
+            else img.addEventListener("load", () => drawImg(img), { once: true });
+          }
+          return canvas;
+        }
+        case "meeple": {
+          const el = document.createElement("div");
+          el.className = "sc-meeple";
+          el.style.background = node.color || "#38bdf8";
+          if (node.offsetX || node.offsetY) {
+            el.style.transform = `translate(${node.offsetX || 0}px, ${node.offsetY || 0}px)`;
+          }
+          return el;
+        }
+        case "bandit-status": {
+          const el = document.createElement("div");
+          el.className = "sc-bandit";
+          const dot = document.createElement("span");
+          dot.className = "sc-dot";
+          dot.style.background = node.color || "#fff";
+          el.append(dot, document.createTextNode(`${node.name} · 🔫${node.ammo} 💰${node.purses} 💎${node.jewels} 🧳${node.strongboxes}`));
+          return el;
+        }
+        default:
+          return document.createTextNode("");
+      }
+    }
+
+    function closeSocket() {
+      clearInterval(pingTimer);
+      pingTimer = null;
+      if (ws) { try { ws.close(); } catch {} ws = null; }
+      connectedToRoom = false;
+    }
+
+    function connect(useRelay) {
+      closeSocket();
+      const name = nameInput.value.trim() || "Игрок";
+      const room = roomInput.value.trim().toUpperCase();
+      const directHost = hostInput.value.trim();
+      if (!room) { showError("Введите код комнаты с телевизора."); return; }
+      localStorage.setItem("bg-player-name", name);
+      showError("");
+
+      const defaultRelay = `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/relay`;
+      const targetUrl = useRelay
+        ? (relayParam || defaultRelay)
+        : (directHost.startsWith("ws://") || directHost.startsWith("wss://") ? directHost : `ws://${directHost}`);
+
+      relayMode = useRelay;
+      joinBtn.disabled = true;
+      connStatus.textContent = useRelay ? "Подключаемся через ретранслятор…" : `Подключаемся к ${directHost}…`;
+
+      const socket = new WebSocket(targetUrl);
+      ws = socket;
+      const joinTimer = setTimeout(() => {
+        if (!connectedToRoom && ws === socket) {
+          socket.close();
+        }
+      }, 5000);
+
+      socket.addEventListener("open", () => {
+        if (ws !== socket) return;
+        if (useRelay) {
+          socket.send(JSON.stringify({ type: "relay-join", role: "phone", room }));
+        } else {
+          socket.send(JSON.stringify({ type: "hello", role: "phone", room, name }));
+        }
+      });
+
+      function handleAppMessage(raw) {
+        let msg;
+        try { msg = typeof raw === "string" ? JSON.parse(raw) : raw; } catch { return; }
+        if (msg.type === "assets" && msg.assets) {
+          assets = { ...assets, ...msg.assets };
+        } else if (msg.type === "snapshot" && msg.scene) {
+          clearTimeout(joinTimer);
+          connectedToRoom = true;
+          joinBtn.disabled = false;
+          joinCard.hidden = true;
+          playCard.hidden = false;
+          leaveBtn.hidden = false;
+          roomPill.textContent = room;
+          roomPill.hidden = false;
+          connStatus.textContent = "";
+          sceneRoot.replaceChildren(renderNode(msg.scene));
+        } else if (msg.type === "error") {
+          clearTimeout(joinTimer);
+          showError(msg.message || "Ошибка подключения к комнате");
+          joinBtn.disabled = false;
+        }
+      }
+
+      socket.addEventListener("message", (ev) => {
+        if (ws !== socket) return;
+        let env;
+        try { env = JSON.parse(ev.data); } catch { return; }
+        if (useRelay) {
+          if (env.type === "relay-ready") {
+            sendRaw({ type: "hello", role: "phone", room, name });
+            pingTimer = setInterval(() => {
+              if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "relay-ping" }));
+            }, 25000);
+          } else if (env.type === "relay-message" && env.data) {
+            handleAppMessage(env.data);
+          } else if (env.type === "error") {
+            clearTimeout(joinTimer);
+            showError(env.message || "Комната недоступна");
+            joinBtn.disabled = false;
+          }
+        } else {
+          handleAppMessage(env);
+        }
+      });
+
+      socket.addEventListener("close", () => {
+        clearTimeout(joinTimer);
+        clearInterval(pingTimer);
+        if (ws !== socket) return;
+        if (!connectedToRoom && !useRelay && !fallbackTried && (relayParam || location.port === "8080" || location.protocol === "https:")) {
+          fallbackTried = true;
+          connect(true);
+          return;
+        }
+        joinBtn.disabled = false;
+        if (connectedToRoom) {
+          connectedToRoom = false;
+          playCard.hidden = true;
+          joinCard.hidden = false;
+          leaveBtn.hidden = true;
+          showError("Связь с телевизором прервана. Нажмите «Войти в комнату» повторно.");
+        } else {
+          showError("Не удалось подключиться к телевизору. Проверьте, что телефон в одной Wi-Fi сети с ТВ.");
+        }
+        connStatus.textContent = "";
+      });
+    }
+
+    joinBtn.addEventListener("click", () => {
+      fallbackTried = false;
+      // On HTTPS pages browsers block insecure ws:// LAN connections, so prefer wss:// relay first
+      const preferRelay = location.protocol === "https:" && Boolean(relayParam);
+      connect(preferRelay);
+    });
+    leaveBtn.addEventListener("click", () => {
+      closeSocket();
+      playCard.hidden = true;
+      joinCard.hidden = false;
+      leaveBtn.hidden = true;
+      showError("");
+    });
+  })();
+  </script>
+</body>
+</html>
