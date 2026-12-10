@@ -36,17 +36,19 @@ type PublishedGame = {
   minPlayers: number; maxPlayers: number; files: StoredFile[];
 };
 type GameMetadata = Pick<PublishedGame, "id" | "title" | "description" | "icon" | "minPlayers" | "maxPlayers">;
-const builtins = new Map<string, { metadata: GameMetadata; bundlePath: string }>();
+const builtins = new Map<string, { metadata: GameMetadata; bundlePath: string; iconPath?: string }>();
 
 for (const id of await readdir(join(rootDir, "src/games"))) {
   const bundlePath = join(rootDir, "android/app/src/main/assets/games", id, "bundle.js");
+  const iconCandidate = join(rootDir, "android/app/src/main/assets/games", id, "icon.png");
   try {
     const source = await readFile(bundlePath, "utf8");
     const marker = source.match(/\/\*!__GAME_META__:([A-Za-z0-9+/=]+)__\*\//);
     if (!marker) continue;
     const metadata = validMetadata(JSON.parse(Buffer.from(marker[1], "base64").toString("utf8")) as unknown);
     if (!metadata || metadata.id !== id) continue;
-    builtins.set(id, { metadata, bundlePath });
+    const hasIcon = await readFile(iconCandidate).then(() => true, () => false);
+    builtins.set(id, { metadata, bundlePath, ...(hasIcon ? { iconPath: iconCandidate } : {}) });
   } catch { continue; }
 }
 
@@ -139,11 +141,12 @@ async function fileInfo(filePath: string, name: string): Promise<StoredFile> {
   return { name, sizeBytes: bytes.byteLength, sha256: sha256(bytes) };
 }
 
-async function catalogEntry(metadata: GameMetadata, files: StoredFile[], downloadRoot: string) {
+async function catalogEntry(metadata: GameMetadata, files: StoredFile[], downloadRoot: string, iconUrl?: string) {
   const bundle = files.find((file) => file.name === "bundle.js");
   if (!bundle) return null;
   return {
     ...metadata,
+    ...(iconUrl ? { iconUrl } : {}),
     version: bundle.sha256.slice(0, 16), sha256: bundle.sha256, sizeBytes: bundle.sizeBytes,
     downloadUrl: `${downloadRoot}/bundle`,
     files: files.map((file) => ({ ...file, downloadUrl: `${downloadRoot}/files/${encodeURIComponent(file.name)}` })),
@@ -158,11 +161,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && path === "/api/games") {
       const useShowcase = PUBLIC_SHOWCASE_DEFAULT || url.searchParams.get("showcase") === "public";
       const entries = [];
-      for (const [id, { metadata, bundlePath }] of builtins) {
+      for (const [id, { metadata, bundlePath, iconPath }] of builtins) {
         const bundle = await fileInfo(bundlePath, "bundle.js").catch(() => null);
         if (!bundle) continue;
         const displayMeta = useShowcase ? applyPublicShowcase(metadata) : metadata;
-        const entry = await catalogEntry(displayMeta, [bundle], `/api/games/${id}`);
+        const entry = await catalogEntry(displayMeta, [bundle], `/api/games/${id}`, iconPath ? `/api/games/${id}/icon` : undefined);
         if (entry) entries.push(entry);
       }
       for (const game of published) {
@@ -307,6 +310,15 @@ const server = http.createServer(async (req, res) => {
       game.files = [...game.files.filter((file) => file.name !== name), item];
       await saveCatalog();
       return json(res, 200, { file: item, published: game.files.some((file) => file.name === "bundle.js") });
+    }
+
+    const iconReq = path.match(/^\/api\/games\/([a-z0-9][a-z0-9-]{0,47})\/icon$/);
+    if (iconReq && req.method === "GET") {
+      const builtin = builtins.get(iconReq[1]);
+      if (!builtin?.iconPath) return json(res, 404, { error: "Иконка не найдена" });
+      const bytes = await readFile(builtin.iconPath);
+      res.writeHead(200, { "Content-Type": "image/png", "Content-Length": bytes.byteLength, "Cache-Control": "public, max-age=3600" });
+      return res.end(bytes);
     }
 
     const download = path.match(/^\/api\/games\/([a-z0-9][a-z0-9-]{0,47})\/(bundle|files\/(.+))$/);

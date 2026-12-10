@@ -1,7 +1,7 @@
 import { build } from "esbuild";
 import ts from "typescript";
 import sharp from "sharp";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -132,6 +132,11 @@ globalThis.__createRuntime = function (seed) { return new GameRuntime(game, { se
   });
   if (["roads-and-citadels", "mists-of-citadel", "farmfront"].includes(id) && statSync(join(outDir, id, "bundle.js")).size > 10 * 1024 * 1024) {
     throw new Error(`${id} bundle exceeds the Android catalog download limit (10 MiB)`);
+  }
+  writeFileSync(join(outDir, id, "meta.json"), JSON.stringify(metadata), "utf8");
+  const iconSrc = join(gamesDir, id, "assets", "icon.png");
+  if (existsSync(iconSrc)) {
+    await sharp(iconSrc).resize(256, 256, { fit: "cover" }).png({ compressionLevel: 9 }).toFile(join(outDir, id, "icon.png"));
   }
   console.log(`bundled ${id}`);
 }

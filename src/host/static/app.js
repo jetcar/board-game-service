@@ -22,15 +22,24 @@ async function refreshCatalog() {
     gamesNode.replaceChildren();
     if (!games.length) gamesNode.append(element("p", "muted", "В каталоге пока нет игр."));
     for (const game of games) {
-      const card = element("article", "game-card");
-      const icon = element("span", "game-icon", game.icon || "🎲");
-      const info = element("div", "game-info");
-      info.append(element("h3", "", game.title), element("p", "", game.description || "Общая игра для телевизора и телефонов."));
+      const card = element("article", "game-tile");
+      const thumb = element("div", "game-thumb");
+      if (game.iconUrl) {
+        const img = document.createElement("img");
+        img.src = game.iconUrl;
+        img.alt = game.title;
+        img.loading = "lazy";
+        thumb.append(img);
+      } else {
+        thumb.append(element("span", "game-icon", game.icon || "🎲"));
+      }
+      const title = element("h3", "game-title", game.title);
       const detail = element("span", "game-detail", `${game.minPlayers}–${game.maxPlayers} игроков`);
-      const download = element("a", "download", "Скачать игру");
+      const download = element("a", "download", "Скачать");
       download.href = `${game.downloadUrl}?version=${encodeURIComponent(game.version)}`;
       download.download = `${game.id}.js`;
-      card.append(icon, info, detail, download);
+      card.title = game.description || game.title;
+      card.append(thumb, title, detail, download);
       gamesNode.append(card);
     }
   } catch (error) {

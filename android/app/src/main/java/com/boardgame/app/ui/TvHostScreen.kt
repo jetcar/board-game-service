@@ -112,21 +112,37 @@ fun TvHostScreen(initialGameId: String? = null, onBack: () -> Unit = {}) {
         }
     }
 
+    var focusedGame by remember { mutableStateOf<GameInfo?>(null) }
+
     val current = game
     if (current == null) {
+        val activeDescription = (focusedGame ?: games.firstOrNull())?.let { "${it.title} — ${it.description}" } ?: "Каталог игр для компании"
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ScreenHeading("Выбери игру", "Каталог игр для компании")
-            games.forEach { g ->
-                GameCard(
-                    icon = g.icon,
-                    title = g.title,
-                    description = g.description,
-                    players = "${g.minPlayers}–${g.maxPlayers} игроков · ${if (g.bundleFile != null) "скачана" else "в приложении"}",
-                    onClick = { game = g },
-                )
+            ScreenHeading("Выбери игру", activeDescription)
+            val cols = 5
+            games.chunked(cols).forEach { rowGames ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    rowGames.forEach { g ->
+                        GameIconTile(
+                            icon = g.icon,
+                            iconAssetPath = g.iconAssetPath,
+                            title = g.title,
+                            players = "${g.minPlayers}–${g.maxPlayers} игр.",
+                            onFocused = { focusedGame = g },
+                            onClick = { game = g },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    repeat(cols - rowGames.size) {
+                        Box(Modifier.weight(1f))
+                    }
+                }
             }
             PanelCard {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
