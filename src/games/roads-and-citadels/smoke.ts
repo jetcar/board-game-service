@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInThisContext } from "node:vm";
+import { resolve } from "node:path";
+import type { SceneNode } from "../../sdk/types.js";
+import { edgeAt, edgesMatch, TILE_EDGES, type Kind } from "./edges.js";
+
+const bundle=readFileSync(resolve("android/app/src/main/assets/games/roads-and-citadels/bundle.js"), "utf8");
+assert.ok(Buffer.byteLength(bundle,"utf8")<=10*1024*1024,"expanded game remains downloadable under the Android catalog size limit");
+runInThisContext(bundle);
+const runtime = (globalThis as typeof globalThis & { __createRuntime: (seed:number)=>any }).__createRuntime(217);
+const one = runtime.addPlayer("Аня");
+const lobbySnapshot = runtime.snapshot();
+assert.ok(findButtons(lobbySnapshot.public).some(button=>button.action==="start"&&button.disabled),"the TV shows a lobby and disables start until two players join");
+assert.equal(runtime.getState().current,null,"the tile deck does not start before the host starts the game");
+const two = runtime.addPlayer("Борис");
+assert.ok(findButtons(runtime.snapshot().public).some(button=>button.action==="start"&&!button.disabled),"the host can start after the second player joins");
+assert.ok(privateButtons(one).some(button=>button.action==="start"&&!button.disabled),"the first player can start from the lobby");
+assert.ok(!privateButtons(two).some(button=>button.action==="start"),"only the host player receives the phone start button");
+runtime.dispatch({playerId:one,type:"start"});
+const snapshot = runtime.snapshot();
+assert.equal(snapshot.public.kind, "column");
+const own = snapshot.players?.[one];
+assert.ok(own, "active player gets a private adviser");
+function findButtons(node: SceneNode, out: Extract<SceneNode,{kind:"button"}>[]=[]): typeof out {
+  if(node.kind==="button")out.push(node);else if("children" in node)node.children?.forEach(n=>findButtons(n,out));return out;
+}
+function privateButtons(playerId:string):Extract<SceneNode,{kind:"button"}>[]{
+  const scene=runtime.snapshot().players?.[playerId];assert.ok(scene,`${playerId} has a private phone screen`);return findButtons(scene);
+}
+const directions:[number,number][]=[[0,-1],[1,0],[0,1],[-1,0]];
+const kinds=Object.keys(TILE_EDGES) as Kind[];
+for(const kind of kinds)for(let rotation=0;rotation<4;rotation++)for(let side=0;side<4;side++){
+  assert.equal(edgeAt(kind,rotation,side),TILE_EDGES[kind][(side-rotation+4)%4],`${kind} rotation ${rotation} maps world side ${side} back to the correct local side`);
+}
+for(const a of kinds)for(const aRotation of [0,1,2,3])for(const b of kinds)for(const bRotation of [0,1,2,3])for(let side=0;side<4;side++){
+  const expected=TILE_EDGES[a][(side-aRotation+4)%4]===TILE_EDGES[b][((side+2)-bRotation+4)%4];
+  assert.equal(edgesMatch(a,aRotation,b,bRotation,side),expected,`${a}/${aRotation} vs ${b}/${bRotation} on side ${side}`);
+}
+assert.throws(()=>edgeAt("field",4,0),RangeError,"out-of-range tile rotations are rejected instead of silently indexing a missing side");
+function assertSuggestionsMatchEdges(rt:any,playerId:string):void{
+  const state=rt.getState(),actions=privateButtonsFor(rt,playerId).filter(b=>b.action==="place");
+  for(const action of actions){
+    const [x,y,rotation]=String(action.payload).split(",").map(Number);
+    for(let direction=0;direction<4;direction++){
+      const [dx,dy]=directions[direction],neighbor=state.board[`${x+dx},${y+dy}`];if(!neighbor)continue;
+      assert.ok(edgesMatch(state.current,rotation,neighbor.kind,neighbor.rot,direction),`suggested tile edge must match at ${x},${y}, direction ${direction}`);
+    }
+  }
+}
+function publicGrid(node:SceneNode):any{
+  function findGrid(child:any):any {
+    if(child.kind==="column"&&child.children?.length===15&&child.children.every((row:any)=>row.kind==="row"&&row.children?.length===15))return child;
+    for(const nested of child.children??[]){const found=findGrid(nested);if(found)return found;}
+  }
+  const board=findGrid(node);
+  assert.ok(board,"TV scene contains the fixed 15 by 15 board");
+  assert.equal(board.children.length,15,"board height stays fixed");
+  for(const gridRow of board.children)assert.equal(gridRow.children.length,15,"board width stays fixed");
+  return board.children;
+}
+const initialGrid=publicGrid(snapshot.public);
+assert.equal(initialGrid[7].children[7].asset,"tiles","start tile stays in the center and uses the reviewed atlas");
+assert.deepEqual(initialGrid[7].children[7].crop,{x:0,y:0,width:.25,height:.25},"the start tile uses its new reviewed atlas cell");
+assert.equal(initialGrid.flatMap((gridRow:any)=>gridRow.children).length,225,"every coordinate keeps a standard tile slot");
+assert.ok(initialGrid.flatMap((gridRow:any)=>gridRow.children).every((cell:any)=>cell.kind==="image"&&cell.width===44&&cell.height===44),"every fixed slot is a full-size tile without gutter markers");
+assert.ok(initialGrid.flatMap((gridRow:any)=>gridRow.children).every((cell:any)=>cell.borderColor==="#000000"&&cell.borderWidth===1),"all tile slots use the requested one-pixel black border");
+assert.ok(!findTexts(snapshot.public).some(value=>value==="●"),"the board has no circular placement markers");
+assert.ok(findTexts(snapshot.public).some(value=>value.includes("очков")&&value.includes("миплов")),"the TV scoreboard shows points and each player's meeple supply");
+assertSuggestionsMatchEdges(runtime,one);
+const initialState=runtime.getState(),firstKind=initialState.current,initialTileCount=Object.keys(initialState.board).length;
+assert.ok(["cityCorner","cityStraight","cityThree","cityFour"].every(kind=>initialState.deck.includes(kind)),"the draw pile includes every reviewed city shape");
+assert.ok(["field","roadT","roadCross","abbeyPlain"].every(kind=>initialState.deck.includes(kind)),"the draw pile includes the reviewed field, road and monastery tiles");
+assert.ok(["cityRoadCurve","cityRoadBypass","cityRoadGate"].every(kind=>initialState.deck.includes(kind)),"the draw pile includes the approved city-and-road combinations");
+let rejected=false;
+for(let direction=0;direction<4&&!rejected;direction++)for(let rotation=0;rotation<4&&!rejected;rotation++){
+  const [dx,dy]=directions[direction],x=7+dx,y=7+dy,neighborEdge=edgeAt("start",0,direction),candidateEdge=edgeAt(firstKind,rotation,(direction+2)%4);
+  if(candidateEdge===neighborEdge)continue;
+  runtime.dispatch({playerId:one,type:"place",payload:`${x},${y},${rotation}`});
+  assert.equal(Object.keys(runtime.getState().board).length,initialTileCount,"mismatched road/city/field edge is rejected");
+  rejected=true;
+}
+assert.ok(rejected,"fixture offers a mismatched neighboring edge to reject");
+const suggestions=findButtons(own).filter(b=>b.action==="place");
+assert.ok(suggestions.length>0,"adviser lists legal placements");
+const suggestion=suggestions[0];
+const payload=String(suggestion.payload);
+const [x,y,rot]=payload.split(",").map(Number);
+const beforeImages:Extract<SceneNode,{kind:"image"}>[]=[];
+function countImages(node:SceneNode,out:Extract<SceneNode,{kind:"image"}>[]){if(node.kind==="image")out.push(node);else if("children"in node)node.children?.forEach(n=>countImages(n,out));}
+countImages(snapshot.public,beforeImages);
+const beforeTiles=beforeImages.filter(image=>image.asset!=="empty");
+assert.equal(beforeTiles.length,1,"the initial board has one starting tile");
+assert.equal(beforeTiles[0].asset,"tiles","the initial tile uses the reviewed tile atlas");
+assert.ok(beforeImages.every(image=>image.width===44&&image.height===44),"every grid slot keeps the same larger tile dimensions");
+runtime.dispatch({playerId:one,type:"place",payload});
+const after=runtime.snapshot();const afterImages:Extract<SceneNode,{kind:"image"}>[]=[];countImages(after.public,afterImages);
+assert.equal(afterImages.filter(image=>image.asset!=="empty").length,beforeTiles.length+1,"suggested placement adds one illustrated tile");
+const claims=privateButtons(one).filter(b=>b.action==="claim");
+assert.ok(claims.length>0,"after placing a tile, the player may claim an unoccupied feature");
+assert.ok(privateButtons(one).some(b=>b.action==="skip"),"placing a meeple is optional");
+runtime.dispatch({playerId:one,type:"skip"});
+assert.ok(privateButtons(two).some(b=>b.action==="place"),"skipping a meeple ends the turn and passes play");
+const secondPlacement=privateButtons(two).find(b=>b.action==="place");assert.ok(secondPlacement);
+runtime.dispatch({playerId:two,type:"place",payload:String(secondPlacement.payload)});
+const secondClaims=privateButtons(two).filter(b=>b.action==="claim");assert.ok(secondClaims.length>0,"the next player can claim an available feature");
+runtime.dispatch({playerId:two,type:"claim",payload:String(secondClaims[0].payload)});
+const meepleGrid=publicGrid(runtime.snapshot().public),meepleCell=meepleGrid.flatMap((gridRow:any)=>gridRow.children).find((cell:any)=>cell.kind==="stack");
+assert.ok(meepleCell?.children.some((child:any)=>child.kind==="meeple"&&child.color==="#60A5FA"),"claimed meeples are drawn on their tile in the player's color");
+const renderedMeeple=meepleCell?.children.find((child:any)=>child.kind==="meeple");
+const claimedFeature=String(secondClaims[0].payload).split(":")[0];
+assert.equal(renderedMeeple?.role,claimedFeature==="road"?"robber":claimedFeature==="field"?"farmer":"builder","followers have a distinct role for roads, fields, cities and churches");
+assert.ok(typeof renderedMeeple?.offsetX==="number"&&typeof renderedMeeple?.offsetY==="number","followers are placed on the relevant feature area within a tile");
+assert.ok(privateButtons(one).some(b=>b.action==="place"),"claiming a feature ends the turn");
+assert.ok(beforeImages.length>0,"TV board uses generated tile art");
+const bundledAssets=(globalThis as typeof globalThis & {__gameAssets:Record<string,string>}).__gameAssets;
+assert.deepEqual(Object.keys(bundledAssets).filter(key=>!key.startsWith("pd")).sort(),["cityRoad","empty","tiles"],"base artwork uses only reviewed atlases; expansion assets have separate names");
+assert.ok(Object.entries(bundledAssets).filter(([key])=>key.startsWith("pd")).every(([,data])=>data.startsWith("data:image/png;base64,")),"expansion illustrations are bundled PNG assets");
+assert.ok(bundledAssets.tiles.startsWith("data:image/png;base64,"),"the reviewed full tile atlas is bundled");
+assert.ok(bundledAssets.cityRoad.startsWith("data:image/png;base64,"),"the approved city-and-road artwork is bundled");
+assert.ok((globalThis as typeof globalThis & {__gameAssets:Record<string,string>}).__gameAssets.empty.startsWith("data:image/png;base64,"),"empty board cells use a transparent fixed-size asset");
+
+const fullGame=(globalThis as typeof globalThis & {__createRuntime:(seed:number)=>any}).__createRuntime(9001);
+const red=fullGame.addPlayer("Красный"),blue=fullGame.addPlayer("Синий"),green=fullGame.addPlayer("Зелёный"),yellow=fullGame.addPlayer("Жёлтый");
+const participants=[red,blue,green,yellow];
+fullGame.dispatch({playerId:red,type:"start"});
+const seenKinds=new Set<string>();
+for(let turn=0;turn<90&&!fullGame.getState().done;turn++){
+  const state=fullGame.getState(),active=state.order[state.turn%state.order.length],actions=privateButtonsFor(fullGame,active);
+  if(state.current)seenKinds.add(state.current);
+  assertSuggestionsMatchEdges(fullGame,active);
+  const placement=actions.find(b=>b.action==="place");
+  if(placement){fullGame.dispatch({playerId:active,type:"place",payload:String(placement.payload)});const claim=privateButtonsFor(fullGame,active).find(b=>b.action==="claim");if(claim)fullGame.dispatch({playerId:active,type:"claim",payload:String(claim.payload)});else fullGame.dispatch({playerId:active,type:"skip"});}
+  else if(actions.some(b=>b.action==="discard"))fullGame.dispatch({playerId:active,type:"discard"});
+  else throw new Error("active player has neither a legal placement nor a discard action");
+}
+assert.equal(fullGame.getState().done,true,"the draw pile ends the game and triggers final scoring");
+assert.ok(["cityCorner","cityStraight","cityThree","cityFour"].every(kind=>seenKinds.has(kind)),"full playthrough covers each reviewed city shape");
+assert.ok(["field","roadT","roadCross","abbeyPlain"].every(kind=>seenKinds.has(kind)),"full playthrough covers the reviewed field, road and monastery tiles");
+assert.ok(["cityRoadCurve","cityRoadBypass","cityRoadGate"].every(kind=>seenKinds.has(kind)),"full playthrough covers each approved city-and-road combination");
+const finalGrid=publicGrid(fullGame.snapshot().public),cityRoadTiles=finalGrid.flatMap((gridRow:any)=>gridRow.children).filter((cell:any)=>cell.asset==="cityRoad");
+assert.ok(cityRoadTiles.length>=3,"the approved city-and-road artwork appears on the actual game board");
+const finalState=fullGame.getState(),finalSnapshot=fullGame.snapshot(),finalText=findTexts(finalSnapshot.public);
+assert.ok(participants.every(pid=>finalState.scores[pid]>=0),"final scores are recorded for all four players");
+for(const pid of participants){
+  const scoreLine=`${finalState.names[pid]} — ${finalState.scores[pid]} очков`;
+  assert.ok(finalText.some(line=>line.endsWith(scoreLine)),"TV results show each player's final score");
+  assert.deepEqual(finalSnapshot.players[pid],finalSnapshot.players[red],"every phone receives the complete final standings");
+  assert.ok(!findTexts(finalSnapshot.players[pid]).some(line=>line.startsWith("Ход ")),"finished phones no longer ask players to wait for a turn");
+}
+const finalScores={...finalState.scores};
+for(const pid of participants)fullGame.removePlayer(pid);
+assert.deepEqual(findTexts(fullGame.snapshot().public),finalText,"all results remain visible after every bot disconnects");
+assert.deepEqual(fullGame.getState().scores,finalScores,"disconnecting does not change final scores");
+publicGrid(fullGame.snapshot().public);
+Object.assign(fullGame.getState().scores,{[red]:10,[blue]:20,[green]:20,[yellow]:5});
+const tiedResults=findTexts(fullGame.snapshot().public);
+assert.ok(tiedResults.includes("Победители: Синий, Зелёный"),"equal highest scores share the win");
+for(const line of ["1. Синий — 20 очков","1. Зелёный — 20 очков","3. Красный — 10 очков","4. Жёлтый — 5 очков"])assert.ok(tiedResults.includes(line),"tied standings retain correct ranks and scores");
+console.log("roads-and-citadels smoke: ok");
+
+function privateButtonsFor(rt:any,playerId:string):Extract<SceneNode,{kind:"button"}>[]{
+  const scene=rt.snapshot().players?.[playerId];assert.ok(scene,`${playerId} has a private phone screen`);return findButtons(scene);
+}
+function findTexts(node:SceneNode,out:string[]=[]):string[]{if(node.kind==="text")out.push(node.text);else if("children"in node)node.children?.forEach(child=>findTexts(child,out));return out;}

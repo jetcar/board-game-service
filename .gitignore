@@ -1,0 +1,24 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+android/.gradle/
+android/.tmp/
+android/build/
+android/app/build/
+android/app/.cxx/
+android/local.properties
+*.iml
+.idea/
+
+# Runtime & generated local data
+game-catalog-data/
+artifacts/
+.browser/
+graphify-out/
+.env
+.env.*
+
+# Root scratch screenshots / UI dumps
+/*.png
+/*.xml
+/.*.py

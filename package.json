@@ -1,0 +1,48 @@
+{
+  "name": "board-game-service",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Concept spike: minimal game SDK + desktop host to prove an AI agent can author playable games.",
+  "scripts": {
+    "predev": "npm run bundle-games",
+    "dev": "tsx watch src/host/server.ts",
+    "prestart": "npm run bundle-games",
+    "start": "tsx src/host/server.ts",
+    "precatalog-smoke": "npm run bundle-games",
+    "catalog-smoke": "tsx scripts/catalog.smoke.ts",
+    "ai-smoke": "tsx scripts/ai.smoke.ts",
+    "relay-smoke": "tsx scripts/relay.smoke.ts",
+    "smoke": "npm run bundle-games && tsx src/games/crown-shards/smoke.ts && tsx src/games/roads-and-citadels/smoke.ts && tsx src/games/roads-and-citadels/expansion.smoke.ts && tsx src/games/mists-of-citadel/smoke.ts && tsx src/games/majority/smoke.ts && tsx src/games/card-battle/smoke.ts && tsx src/games/midnight-express/smoke.ts && tsx src/games/settlers-isle/smoke.ts && tsx src/games/farmfront/smoke.ts && tsx src/games/farmfront/render.smoke.ts",
+    "premists-of-citadel-smoke": "npm run bundle-games",
+    "mists-of-citadel-smoke": "tsx src/games/mists-of-citadel/smoke.ts",
+    "crown-shards-smoke": "tsx src/games/crown-shards/smoke.ts",
+    "preroads-and-citadels-smoke": "npm run bundle-games",
+    "roads-and-citadels-smoke": "tsx src/games/roads-and-citadels/smoke.ts",
+    "preroads-and-citadels-expansion-smoke": "npm run bundle-games",
+    "roads-and-citadels-expansion-smoke": "tsx src/games/roads-and-citadels/expansion.smoke.ts",
+    "majority-smoke": "tsx src/games/majority/smoke.ts",
+    "card-battle-smoke": "tsx src/games/card-battle/smoke.ts",
+    "premidnight-express-smoke": "npm run bundle-games",
+    "midnight-express-smoke": "tsx src/games/midnight-express/smoke.ts",
+    "presettlers-isle-smoke": "npm run bundle-games",
+    "settlers-isle-smoke": "tsx src/games/settlers-isle/smoke.ts",
+    "new-game": "tsx scripts/new-game.ts",
+    "bundle-games": "node scripts/bundle-games.mjs",
+    "bundle-smoke": "node scripts/bundle-smoke.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prefarmfront-smoke": "npm run bundle-games",
+    "farmfront-smoke": "tsx src/games/farmfront/smoke.ts && tsx src/games/farmfront/render.smoke.ts && tsx src/games/farmfront/bots.smoke.ts"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/ws": "^8.5.13",
+    "esbuild": "^0.28.2",
+    "sharp": "^0.35.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
