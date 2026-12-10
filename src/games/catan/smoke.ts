@@ -1,0 +1,162 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInThisContext } from "node:vm";
+import { resolve } from "node:path";
+import type { GameRuntime } from "../../sdk/runtime.js";
+import type { SceneNode } from "../../sdk/types.js";
+import { RESOURCES, emptyStock, legalTargets, points } from "./rules.js";
+import type { State } from "./rules.js";
+
+runInThisContext(readFileSync(resolve("android/app/src/main/assets/games/catan/bundle.js"), "utf8"));
+const globals = globalThis as typeof globalThis & { __createRuntime: (seed: number) => GameRuntime<State>; __gameAssets: Record<string, string> };
+const make = (count = 3, seed = 1) => {
+  const runtime = globals.__createRuntime(seed), ids = Array.from({ length: count }, (_, i) => runtime.addPlayer(`Игрок ${i + 1}`));
+  runtime.dispatch({ playerId: ids[0], type: "start" });
+  return { runtime, ids, s: runtime.getState() };
+};
+const dispatch = (runtime: GameRuntime<State>, pid: string, type: string, payload?: unknown) => runtime.dispatch({ playerId: pid, type, payload });
+const wealthy = (s: State, pid: string) => { for (const r of RESOURCES) s.stock[pid][r] = 100; };
+function descendants(node: SceneNode): SceneNode[] { return [node, ...("children" in node ? node.children?.flatMap(descendants) ?? [] : [])]; }
+
+for (const count of [3, 4]) {
+  const { s, ids } = make(count);
+  assert.equal(s.board.hexes.length, 19);
+  assert.equal(Object.keys(s.board.vertices).length, 54);
+  assert.equal(Object.keys(s.board.edges).length, 72);
+  assert.equal(s.phase, "roll");
+  assert.equal(Object.keys(s.buildings).length, count * 2);
+  assert.equal(Object.keys(s.roads).length, count * 2);
+  for (const id of ids) assert.equal(points(s, id), 2);
+  for (const v of Object.keys(s.buildings)) assert.ok(s.board.vertices[v].neighbors.every(n => !s.buildings[n]), "starting settlements obey distance rule");
+}
+
+const lobby = make(2);
+assert.equal(lobby.s.phase, "lobby", "cannot start with two players");
+const third = lobby.runtime.addPlayer("Третий");
+dispatch(lobby.runtime, third, "start");
+assert.equal(lobby.s.phase, "lobby", "only first player starts");
+
+// The deterministic first two dice with seed 1 are 1 and 1.
+const production = make();
+const producer = production.s.board.hexes.find(h => h.number === 2)!;
+assert.notEqual(producer.terrain, "desert");
+production.s.buildings = {
+  [producer.vertices[0]]: { owner: production.ids[0], level: 1 },
+  [producer.vertices[2]]: { owner: production.ids[1], level: 2 },
+};
+for (const pid of production.ids) production.s.stock[pid] = emptyStock();
+dispatch(production.runtime, production.ids[0], "roll");
+assert.deepEqual(production.s.dice, [1, 1]);
+const resource = producer.terrain as typeof RESOURCES[number];
+assert.equal(production.s.stock[production.ids[0]][resource], 1, "settlement produces one resource");
+assert.equal(production.s.stock[production.ids[1]][resource], 2, "city produces two resources even off turn");
+assert.equal(Object.values(production.s.stock[production.ids[2]]).reduce((a, b) => a + b, 0), 0, "no building means no production");
+const afterRoll = JSON.stringify(production.s.stock);
+dispatch(production.runtime, production.ids[0], "roll");
+assert.equal(JSON.stringify(production.s.stock), afterRoll, "cannot roll twice in a turn");
+
+const { runtime, s, ids } = make(), [one, two] = ids;
+const before = JSON.stringify(s);
+dispatch(runtime, two, "roll");
+dispatch(runtime, one, "end");
+assert.equal(JSON.stringify(s), before, "out-of-turn roll and ending before roll are rejected");
+dispatch(runtime, one, "roll");
+const road = legalTargets(s, one, "road")[0];
+assert.ok(road);
+s.stock[one] = emptyStock();
+dispatch(runtime, one, "build", { kind: "road", id: road });
+assert.ok(!s.roads[road], "unaffordable road rejected");
+wealthy(s, one);
+const disconnected = Object.values(s.board.edges).find(e => !s.roads[e.id] && e.ends.every(v => !s.buildings[v] && s.board.vertices[v].edges.every(id => s.roads[id] !== one)))!;
+const resourcesBeforeInvalid = JSON.stringify(s.stock[one]);
+dispatch(runtime, one, "build", { kind: "road", id: disconnected.id });
+dispatch(runtime, one, "build", { kind: "road", id: "E99999" });
+dispatch(runtime, one, "build", { kind: "road", id: "__proto__" });
+dispatch(runtime, one, "build", { kind: "road", id: "constructor" });
+assert.ok(!s.roads[disconnected.id], "disconnected road rejected");
+assert.equal(JSON.stringify(s.stock[one]), resourcesBeforeInvalid, "invalid builds do not charge resources");
+const roadCount = Object.keys(s.roads).length;
+dispatch(runtime, one, "build", { kind: "road", id: road });
+assert.equal(s.roads[road], one);
+assert.equal(Object.keys(s.roads).length, roadCount + 1);
+assert.equal(s.stock[one].wood, 99);
+assert.equal(s.stock[one].brick, 99);
+assert.equal(points(s, one), 2, "road grants no victory point");
+
+const own = Object.keys(s.buildings).find(v => s.buildings[v].owner === one)!;
+const adjacent = s.board.vertices[own].neighbors.find(v => !s.buildings[v])!;
+dispatch(runtime, one, "build", { kind: "settlement", id: adjacent });
+assert.ok(!s.buildings[adjacent], "settlement adjacent to any settlement is rejected");
+const enemy = Object.keys(s.buildings).find(v => s.buildings[v].owner === two)!;
+dispatch(runtime, one, "build", { kind: "city", id: enemy });
+assert.equal(s.buildings[enemy].level, 1, "cannot upgrade another player's settlement");
+const ore = s.stock[one].ore, grain = s.stock[one].grain;
+dispatch(runtime, one, "build", { kind: "city", id: own });
+assert.equal(s.buildings[own].level, 2);
+assert.equal(points(s, one), 3);
+assert.equal(s.stock[one].ore, ore - 3);
+assert.equal(s.stock[one].grain, grain - 2);
+const cityStock = JSON.stringify(s.stock[one]);
+dispatch(runtime, one, "build", { kind: "city", id: own });
+assert.equal(JSON.stringify(s.stock[one]), cityStock, "city cannot be upgraded again");
+
+let settlement: string | undefined;
+for (let attempt = 0; attempt < 72; attempt++) {
+  settlement = legalTargets(s, one, "settlement")[0];
+  if (settlement) break;
+  const nextRoad = legalTargets(s, one, "road")[0];
+  assert.ok(nextRoad, "starting network can expand to another settlement");
+  dispatch(runtime, one, "build", { kind: "road", id: nextRoad });
+}
+assert.ok(settlement);
+const pointsBefore = points(s, one);
+dispatch(runtime, one, "build", { kind: "settlement", id: settlement });
+assert.equal(s.buildings[settlement].owner, one);
+assert.equal(points(s, one), pointsBefore + 1);
+
+s.stock[one].wood = 4;
+const oreBeforeTrade = s.stock[one].ore;
+dispatch(runtime, one, "trade-from", "wood");
+dispatch(runtime, one, "trade", "ore");
+assert.equal(s.stock[one].wood, 0);
+assert.equal(s.stock[one].ore, oreBeforeTrade + 1);
+
+// Resource values must only appear in their owner's private scene.
+s.stock[one].ore = 84721;
+const snapshot = runtime.snapshot();
+assert.ok(JSON.stringify(snapshot.players?.[one]).includes("84721"));
+assert.ok(!JSON.stringify(snapshot.public).includes("84721"));
+assert.ok(!JSON.stringify(snapshot.players?.[two]).includes("84721"));
+const pictures = descendants(snapshot.public).filter((n): n is Extract<SceneNode, { kind: "image" }> => n.kind === "image");
+assert.equal(pictures.length, 19);
+assert.ok(pictures.every(n => n.crop?.width === 1 / 3 && n.crop.height === .5));
+assert.ok(globals.__gameAssets.atlas.startsWith("data:image/png;base64,"));
+dispatch(runtime, one, "end");
+assert.equal(s.order[s.turn % s.order.length], two);
+assert.equal(s.phase, "roll");
+
+// Build an entire legal path to ten points through the public action handler.
+const victory = make();
+const winner = victory.ids[0];
+dispatch(victory.runtime, winner, "roll");
+wealthy(victory.s, winner);
+for (let step = 0; step < 100 && !victory.s.winner; step++) {
+  const kind = (["city", "settlement", "road"] as const).find(k => legalTargets(victory.s, winner, k).length > 0);
+  assert.ok(kind, "ten points remain reachable from the initial position");
+  dispatch(victory.runtime, winner, "build", { kind, id: legalTargets(victory.s, winner, kind)[0] });
+}
+assert.equal(victory.s.winner, winner);
+assert.equal(points(victory.s, winner), 10);
+assert.equal(victory.s.phase, "finished");
+const final = JSON.stringify(victory.s);
+dispatch(victory.runtime, winner, "end");
+assert.equal(JSON.stringify(victory.s), final, "winner freezes the completed game");
+
+const departure = make(4);
+departure.runtime.removePlayer(departure.ids[0]);
+assert.equal(departure.s.order[departure.s.turn % departure.s.order.length], departure.ids[1], "departed active player cannot stall three remaining participants");
+const replacement = departure.runtime.addPlayer("Новый участник");
+assert.equal(points(departure.s, replacement), 2, "replacement inherits the departed seat");
+assert.ok(!Object.values(departure.s.buildings).some(b => b.owner === departure.ids[0]));
+
+console.log("catan smoke: topology, setup, production, legality, costs, privacy, trade, turns and 10-point victory: ok");

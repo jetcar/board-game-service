@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Каталог общих игр</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header><div><span class="eyebrow">BOARD GAME SERVICE</span><h1>Каталог игр</h1><p>Здесь игры публикуют и скачивают. Игровые партии запускаются на телевизоре.</p></div><button id="refresh" class="quiet">Обновить каталог</button></header>
+  <main>
+    <section class="panel ai-studio">
+      <div class="section-title">
+        <div><span class="eyebrow">POWERED BY GOOGLE GEMINI API</span><h2>AI-студия игр и ведущего</h2></div>
+        <span id="ai-mode-badge" class="private">Проверка Gemini API…</span>
+      </div>
+      <div class="ai-grid">
+        <form id="ai-gen-form" class="ai-box">
+          <h3>1. Генератор игр под ТВ + телефоны</h3>
+          <p class="muted">Опишите идею — Gemini напишет игру под SDK, соберёт bundle.js, прогонит автотест в песочнице и сразу опубликует в каталог ТВ.</p>
+          <label class="wide">Идея игры<textarea name="prompt" required rows="2" placeholder="Например: Космическая дуэль на 2–4 игрока с тайными картами манёвров и щитов"></textarea></label>
+          <div class="ai-row">
+            <label>Название (опц.)<input name="title" maxlength="100" placeholder="Космическая дуэль" /></label>
+            <label>Игроки<input name="players" value="2–4" /></label>
+            <label>Иконка<input name="icon" maxlength="8" value="🚀" /></label>
+          </div>
+          <button type="submit">Сгенерировать и опубликовать</button>
+          <div id="ai-gen-status" class="ai-output" role="status"></div>
+        </form>
+        <form id="ai-gm-form" class="ai-box">
+          <h3>2. AI-ведущий и генератор контента</h3>
+          <p class="muted">Живые тематические паки слов, дилеммы и реплики ТВ-ведущего на базе Gemini.</p>
+          <label>Режим
+            <select name="mode">
+              <option value="explain-words">Пак слов для «Объясни!»</option>
+              <option value="majority-dilemmas">Дилеммы для «Угадай большинство»</option>
+              <option value="mists-events">События для «Туманов над Каркассоном»</option>
+              <option value="commentary">Комментарий ТВ-ведущего</option>
+            </select>
+          </label>
+          <label>Тема или игровое событие<input name="topic" required placeholder="Например: Киберпанк / Бот-А закрыл город на 14 очков" /></label>
+          <button type="submit" class="quiet">Сгенерировать с Gemini</button>
+          <pre id="ai-gm-output" class="ai-pre" hidden></pre>
+        </form>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="section-title"><div><span class="eyebrow">ДЛЯ АВТОРОВ</span><h2>Опубликовать игру</h2></div><span class="private">Доступ по ключу</span></div>
+      <label class="token">Ключ администратора<input id="token" type="password" autocomplete="off" placeholder="Укажите ключ из консоли сервера" /></label>
+      <form id="publish">
+        <div class="fields">
+          <label>Название<input name="title" required maxlength="100" placeholder="Например, Осколки короны" /></label>
+          <label>Идентификатор<input name="id" required pattern="[a-z0-9][a-z0-9-]{0,47}" placeholder="crown-shards" /></label>
+          <label>Иконка<input name="icon" maxlength="16" value="🎲" /></label>
+          <label>Игроки<input name="players" type="text" value="2–4" placeholder="2–4" /></label>
+          <label class="wide">Описание<textarea name="description" maxlength="500" rows="2" placeholder="Коротко опишите игру"></textarea></label>
+          <label class="wide">Файлы игры<input name="files" type="file" multiple required /><small>Выберите собранный bundle.js и дополнительные ресурсы. Файл bundle.js обязателен.</small></label>
+        </div>
+        <button type="submit">Зарегистрировать и загрузить</button><span id="publish-status" role="status"></span>
+      </form>
+      <div class="downloads"><strong>Материалы для разработки</strong><a href="/downloads/sdk-contract">Контракт SDK</a><a href="/downloads/game-authoring">Руководство публикации</a><a href="/downloads/game-template">Шаблон игры</a></div>
+    </section>
+    <section class="catalog"><div class="section-title"><div><span class="eyebrow">ДЛЯ ТЕЛЕВИЗОРА</span><h2>Доступные игры</h2></div><span id="count" class="count"></span></div><div id="games" class="games"><p class="muted">Загрузка каталога…</p></div></section>
+  </main>
+  <script src="/app.js" defer></script>
+</body>
+</html>
