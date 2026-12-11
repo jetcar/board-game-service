@@ -23,6 +23,8 @@ class TvServer(
     private data class PhonePeer(val id: String, val direct: WebSocket? = null)
     private val phones = mutableMapOf<String, PhonePeer>()
     private val playerByPeer = mutableMapOf<String, String>()
+    private val pidByToken = mutableMapOf<String, String>()
+    private val tokenByPid = mutableMapOf<String, String>()
     private val lastPhoneScenes = mutableMapOf<String, String>()
     @Volatile private var phoneCount = 0
     val connectedPhoneCount: Int get() = phoneCount
@@ -115,11 +117,24 @@ class TvServer(
     private fun handleHello(peer: PhonePeer, msg: JSONObject) {
         if (playerByPeer.containsKey(peer.id)) return
         val name = msg.optString("name", "Игрок")
-        val pid = engine.addPlayer(name)
-        Log.i("BoardGame", "player joined: $name -> $pid")
+        val token = msg.optString("token").trim().takeIf { it.isNotEmpty() }
+        val existingPid = token?.let { pidByToken[it] }
+        val pid = if (existingPid != null) {
+            Log.i("BoardGame", "player rejoined: $name -> $existingPid")
+            existingPid
+        } else {
+            val created = engine.addPlayer(name)
+            Log.i("BoardGame", "player joined: $name -> $created")
+            if (token != null) {
+                pidByToken[token] = created
+                tokenByPid[created] = token
+            }
+            created
+        }
         phones[pid] = peer
         phoneCount = phones.size
         playerByPeer[peer.id] = pid
+        lastPhoneScenes.remove(pid)
         sendTo(peer, JSONObject().put("type", "welcome").put("role", "phone").put("playerId", pid).put("room", roomCode))
         sendTo(peer, JSONObject().put("type", "assets").put("assets", engine.assets()))
         sendPhone(peer, pid)
@@ -131,7 +146,13 @@ class TvServer(
         phones.remove(pid)
         lastPhoneScenes.remove(pid)
         phoneCount = phones.size
-        engine.removePlayer(pid)
+        val inLobby = runCatching { engine.snapshot().optBoolean("lobby", false) }.getOrDefault(false)
+        if (inLobby) {
+            tokenByPid.remove(pid)?.let { pidByToken.remove(it) }
+            engine.removePlayer(pid)
+        } else {
+            Log.i("BoardGame", "player disconnected mid-game (kept slot for rejoin): $pid")
+        }
         broadcastToPhones()
     }
 

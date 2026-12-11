@@ -474,13 +474,24 @@
       connectedToRoom = false;
     }
 
+    function getClientToken() {
+      let t = localStorage.getItem("bg-client-token");
+      if (!t) {
+        t = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+        localStorage.setItem("bg-client-token", t);
+      }
+      return t;
+    }
+
     function connect(useRelay) {
       closeSocket();
       const name = nameInput.value.trim() || "Игрок";
       const room = roomInput.value.trim().toUpperCase();
       const directHost = hostInput.value.trim();
+      const token = getClientToken();
       if (!room) { showError("Введите код комнаты с телевизора."); return; }
       localStorage.setItem("bg-player-name", name);
+      sessionStorage.setItem("bg-active-room", JSON.stringify({ room, directHost }));
       showError("");
 
       const defaultRelay = `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/relay`;
@@ -505,7 +516,7 @@
         if (useRelay) {
           socket.send(JSON.stringify({ type: "relay-join", role: "phone", room }));
         } else {
-          socket.send(JSON.stringify({ type: "hello", role: "phone", room, name }));
+          socket.send(JSON.stringify({ type: "hello", role: "phone", room, name, token }));
         }
       });
 
@@ -538,7 +549,7 @@
         try { env = JSON.parse(ev.data); } catch { return; }
         if (useRelay) {
           if (env.type === "relay-ready") {
-            sendRaw({ type: "hello", role: "phone", room, name });
+            sendRaw({ type: "hello", role: "phone", room, name, token });
             pingTimer = setInterval(() => {
               if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "relay-ping" }));
             }, 25000);
@@ -583,7 +594,23 @@
       const preferRelay = location.protocol === "https:" && Boolean(relayParam);
       connect(preferRelay);
     });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible") return;
+      if (ws && ws.readyState === WebSocket.OPEN) return;
+      const saved = sessionStorage.getItem("bg-active-room");
+      if (!saved) return;
+      try {
+        const s = JSON.parse(saved);
+        if (s.room) {
+          roomInput.value = s.room;
+          if (s.directHost) hostInput.value = s.directHost;
+          connect(!s.directHost);
+        }
+      } catch {}
+    });
+
     leaveBtn.addEventListener("click", () => {
+      sessionStorage.removeItem("bg-active-room");
       closeSocket();
       playCard.hidden = true;
       joinCard.hidden = false;
