@@ -9,6 +9,7 @@ import {
   createInitialState,
   finishClaimPhase,
   key,
+  legalClaimsForDraft,
   legalOptions,
   resolveScoreChoice,
   totalGhostsOnBoard,
@@ -107,6 +108,42 @@ const finalState = rt.getState();
 assert.equal(finalState.phase, "finished", "4-bot 120-tile game reaches finished state cleanly");
 assert.ok(finalState.outcome === "win" || finalState.outcome === "loss", "game has valid win/loss outcome");
 assert.ok(finalState.turnsPlayed >= 80, `expected long full-deck game, played ${finalState.turnsPlayed} turns`);
+
+// Verify staged phone turn UX: zoom-view map, select-cell, rotate, to-claim, select-claim, reset-turn, confirm-turn
+{
+  const uxRt = g.__createRuntime(42);
+  const u1 = uxRt.addPlayer("У1");
+  uxRt.addPlayer("У2");
+  uxRt.dispatch({ playerId: u1, type: "start" });
+  const st0 = uxRt.getState();
+  const activeId = st0.order[st0.turn % st0.order.length];
+  const opts0 = legalOptions(st0);
+  assert.ok(opts0.length > 0, "has legal options on turn 1");
+  const scene0 = uxRt.snapshot().players?.[activeId];
+  assert.ok(JSON.stringify(scene0).includes('"kind":"zoom-view"'), "active phone scene renders zoom-view map");
+
+  const firstOpt = opts0[0];
+  uxRt.dispatch({ playerId: activeId, type: "select-cell", payload: `${firstOpt.x},${firstOpt.y}` });
+  assert.equal(uxRt.getState().draft?.x, firstOpt.x, "select-cell sets draft x");
+  uxRt.dispatch({ playerId: activeId, type: "rotate" });
+  uxRt.dispatch({ playerId: activeId, type: "to-claim" });
+  assert.equal(uxRt.getState().draft?.step, "claim", "to-claim moves draft to claim step");
+  uxRt.dispatch({ playerId: activeId, type: "reset-turn" });
+  assert.equal(uxRt.getState().draft, null, "reset-turn returns to start of turn");
+
+  uxRt.dispatch({ playerId: activeId, type: "select-cell", payload: `${firstOpt.x},${firstOpt.y}` });
+  uxRt.dispatch({ playerId: activeId, type: "to-claim" });
+  const claims = legalClaimsForDraft(uxRt.getState(), firstOpt.x, firstOpt.y, uxRt.getState().current!, uxRt.getState().draft!.rot);
+  if (claims.length > 0) {
+    uxRt.dispatch({ playerId: activeId, type: "select-claim", payload: `${claims[0].feature}:${claims[0].segment}` });
+  } else {
+    uxRt.dispatch({ playerId: activeId, type: "select-claim", payload: "skip" });
+  }
+  const turnsBefore = uxRt.getState().turnsPlayed;
+  uxRt.dispatch({ playerId: activeId, type: "confirm-turn" });
+  assert.equal(uxRt.getState().draft, null, "confirm-turn clears draft");
+  assert.ok(uxRt.getState().turnsPlayed === turnsBefore + 1 || uxRt.getState().phase === "score-choice", "confirm-turn commits placement and advances turn or opens score-choice");
+}
 
 console.log(
   `mists-of-citadel.smoke: OK (${finalState.outcome}, score=${finalState.teamScore}/${finalState.targetScore}, turns=${finalState.turnsPlayed}, mistsClosed=${finalState.mistsClosed}, ghostsCleared=${finalState.ghostsCleared})`,

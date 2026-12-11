@@ -40,7 +40,8 @@
 
 - `column { children?, gap?, align? }`
 - `row { children?, gap?, align? }`
-- `stack { children? }` — layers children from back to front, centered in the same cell.
+- `stack { children?, action?, payload? }` — layers children from back to front, centered in the same cell; optional `action`/`payload` makes the cell tappable.
+- `zoom-view { child, height?, minScale?, maxScale?, key? }` — interactive pan-and-zoom viewport (pinch/drag + `+`/`−`/`⟲` controls) for large game boards on phone screens. См. ADR-0014.
 - `card-deck { children?, key? }` — вертикальная стопка: широкие полосы с названиями следующих карт и одна открытая. Перетягивание вверх/вниз или кнопки листают локально; длинная карта сначала прокручивается, продолжение за краем открывает соседнюю. Нажатие на название открывает соответствующую карту. `key` сохраняет позицию между снимками, изменение ключа начинает с первой карты. Пустая колода скрыта. См. ADR-0012.
 - `meeple { color }` — draws a colored player figure for tile overlays.
 - `train { cars }` — Android TV side-view train. Each car includes colored figures and counted loot tokens by floor; used for detailed board illustrations while keeping game logic platform-independent.
@@ -50,7 +51,7 @@
 - `input { action, inputType? "text"|"number", placeholder?, value?, submitLabel? }`
 - `spacer { size? }`
 - `divider`
-- `image { asset, width, height, rotation?, crop?, fit? }` — показывает встроенный ассет; crop задаётся нормированным прямоугольником 0–1. `fit: "contain"` (по умолчанию) сохраняет пропорции изображения внутри заданного прямоугольника; `fit: "fill"` растягивает по обеим осям до `width × height`, например для фона карточки. См. ADR-0010.
+- `image { asset, width, height, rotation?, crop?, fit?, action?, payload? }` — показывает встроенный ассет; crop задаётся нормированным прямоугольником 0–1. `fit: "contain"` (по умолчанию) сохраняет пропорции изображения внутри заданного прямоугольника; `fit: "fill"` растягивает по обеим осям до `width × height`, например для фона карточки. Необязательные `action`/`payload` делают изображение/тайл нажимаемым. См. ADR-0010, ADR-0014.
 
 `align` у `column` задаёт горизонтальное выравнивание дочерних узлов; у `row` значение
 `center` центрирует группу по горизонтали и выравнивает её детей по вертикали.

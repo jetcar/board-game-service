@@ -21,7 +21,18 @@ object SceneJson {
             gap = optFloat(o, "gap"),
             align = Align.from(o.optString("align").takeIf { it.isNotEmpty() }),
         )
-        "stack" -> SceneNode.Stack(children = parseChildren(o))
+        "stack" -> SceneNode.Stack(
+            children = parseChildren(o),
+            action = o.optString("action").takeIf { it.isNotEmpty() },
+            payload = o.opt("payload").takeUnless { it === JSONObject.NULL },
+        )
+        "zoom-view" -> SceneNode.ZoomView(
+            child = o.optJSONObject("child")?.let(::parseNode) ?: SceneNode.Spacer(0f),
+            height = optFloat(o, "height") ?: 340f,
+            minScale = optFloat(o, "minScale") ?: 0.4f,
+            maxScale = optFloat(o, "maxScale") ?: 3.0f,
+            key = o.optString("key").takeIf { it.isNotEmpty() },
+        )
         "card-deck" -> SceneNode.CardDeck(parseChildren(o), o.optString("key").takeIf { it.isNotEmpty() })
         "bandit-status" -> SceneNode.BanditStatus(o.optString("name"), o.optString("color", "#FFFFFF"),
             o.optInt("ammo"), o.optInt("purses"), o.optInt("jewels"), o.optInt("strongboxes"))
@@ -72,6 +83,8 @@ object SceneJson {
                 borderColor = o.optString("borderColor").takeIf { it.isNotEmpty() },
                 borderWidth = optFloat(o, "borderWidth") ?: 0f,
                 fit = if (o.optString("fit") == "fill") "fill" else "contain",
+                action = o.optString("action").takeIf { it.isNotEmpty() },
+                payload = o.opt("payload").takeUnless { it === JSONObject.NULL },
             )
         }
         "spacer" -> SceneNode.Spacer(size = optFloat(o, "size") ?: 16f)

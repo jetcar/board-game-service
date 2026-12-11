@@ -284,8 +284,75 @@
         case "stack": {
           const el = document.createElement("div");
           el.className = "sc-stack";
+          if (node.action) {
+            el.style.cursor = "pointer";
+            el.addEventListener("click", () => dispatchAction(node.action, node.payload));
+          }
           for (const ch of node.children || []) el.appendChild(renderNode(ch));
           return el;
+        }
+        case "zoom-view": {
+          const wrap = document.createElement("div");
+          wrap.style.cssText = `position:relative;width:100%;height:${node.height ?? 340}px;overflow:hidden;border-radius:14px;background:#0b1220;border:1px solid #314157;touch-action:none;user-select:none;display:flex;align-items:center;justify-content:center;`;
+          const inner = document.createElement("div");
+          inner.style.transformOrigin = "center center";
+          inner.appendChild(renderNode(node.child));
+          wrap.appendChild(inner);
+
+          const zKey = node.key || "__default__";
+          if (!window.__bgZoomState) window.__bgZoomState = new Map();
+          const st = window.__bgZoomState.get(zKey) || { s: 1, x: 0, y: 0 };
+          window.__bgZoomState.set(zKey, st);
+          const minS = Math.max(0.25, node.minScale ?? 0.4);
+          const maxS = Math.max(minS, node.maxScale ?? 3.0);
+          const apply = () => {
+            inner.style.transform = `translate(${st.x}px, ${st.y}px) scale(${st.s})`;
+          };
+          apply();
+
+          let dragging = false, startX = 0, startY = 0, moved = false;
+          wrap.addEventListener("pointerdown", (e) => {
+            if (e.target.closest("[data-zoom-btn]")) return;
+            dragging = true;
+            moved = false;
+            startX = e.clientX - st.x;
+            startY = e.clientY - st.y;
+          });
+          wrap.addEventListener("pointermove", (e) => {
+            if (!dragging) return;
+            const nx = e.clientX - startX;
+            const ny = e.clientY - startY;
+            if (Math.hypot(nx - st.x, ny - st.y) > 4) moved = true;
+            st.x = nx;
+            st.y = ny;
+            apply();
+          });
+          wrap.addEventListener("pointerup", () => { dragging = false; });
+          wrap.addEventListener("pointercancel", () => { dragging = false; });
+          wrap.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+          wrap.addEventListener("wheel", (e) => {
+            e.preventDefault();
+            st.s = Math.min(maxS, Math.max(minS, st.s * (e.deltaY < 0 ? 1.15 : 0.87)));
+            apply();
+          }, { passive: false });
+
+          const bar = document.createElement("div");
+          bar.style.cssText = "position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:5;";
+          for (const [label, fn] of [
+            ["−", () => { st.s = Math.max(minS, st.s / 1.3); apply(); }],
+            ["+", () => { st.s = Math.min(maxS, st.s * 1.3); apply(); }],
+            ["⟲", () => { st.s = 1; st.x = 0; st.y = 0; apply(); }],
+          ]) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.textContent = label;
+            b.setAttribute("data-zoom-btn", "1");
+            b.style.cssText = "background:rgba(30,41,59,.85);color:#fff;border:1px solid #475569;border-radius:8px;padding:4px 10px;font-weight:700;cursor:pointer;";
+            b.addEventListener("click", (e) => { e.stopPropagation(); fn(); });
+            bar.appendChild(b);
+          }
+          wrap.appendChild(bar);
+          return wrap;
         }
         case "card-deck": {
           const el = document.createElement("div");
@@ -370,6 +437,10 @@
           if (img) {
             if (img.complete && img.naturalWidth > 0) drawImg(img);
             else img.addEventListener("load", () => drawImg(img), { once: true });
+          }
+          if (node.action) {
+            canvas.style.cursor = "pointer";
+            canvas.addEventListener("click", () => dispatchAction(node.action, node.payload));
           }
           return canvas;
         }

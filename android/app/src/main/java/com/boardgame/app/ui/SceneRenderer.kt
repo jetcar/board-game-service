@@ -15,9 +15,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.boardgame.app.BuildConfig
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
@@ -28,16 +31,21 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.Path as AndroidPath
@@ -98,18 +106,72 @@ fun Scene(
         }
         is SceneNode.Stack -> {
             val background = node.children.firstOrNull() as? SceneNode.Image
+            val clickMod = if (node.action != null) Modifier.clickable { onAction(node.action, node.payload) } else Modifier
             if (background?.fit == "fill" && node.children.size > 1) {
                 val bitmap = remember(background, assets[background.asset]) { decodeTile(assets[background.asset], background) }
                 // A stretched first image is a panel background: let its text determine
                 // the required height rather than leave long text outside the paper.
-                Box(Modifier.width(background.width.dp).heightIn(min = background.height.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.width(background.width.dp).heightIn(min = background.height.dp).then(clickMod), contentAlignment = Alignment.Center) {
                     if (bitmap != null) Image(bitmap.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds)
                     Box(Modifier.padding(if (background.width >= 100 && background.height >= 80) 8.dp else 0.dp), contentAlignment = Alignment.Center) {
                         node.children.drop(1).forEach { Scene(it, onAction, assets, fillWidth = false) }
                     }
                 }
-            } else Box(contentAlignment = Alignment.Center) {
+            } else Box(modifier = clickMod, contentAlignment = Alignment.Center) {
                 node.children.forEach { Scene(it, onAction, assets, fillWidth = false) }
+            }
+        }
+        is SceneNode.ZoomView -> {
+            var scale by remember(node.key) { mutableStateOf(1f) }
+            var offset by remember(node.key) { mutableStateOf(Offset.Zero) }
+            val minS = node.minScale.coerceAtLeast(0.25f)
+            val maxS = node.maxScale.coerceAtLeast(minS)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(node.height.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF0B1220))
+                    .border(1.dp, Color(0xFF314157), RoundedCornerShape(14.dp))
+                    .pointerInput(node.key, minS, maxS) {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            val nextScale = (scale * zoom).coerceIn(minS, maxS)
+                            scale = nextScale
+                            offset = Offset(offset.x + pan.x, offset.y + pan.y)
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = offset.x
+                        translationY = offset.y
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Scene(node.child, onAction, assets, fillWidth = false)
+                }
+                Row(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    @Composable
+                    fun zoomBtn(label: String, onTap: () -> Unit) {
+                        Surface(
+                            color = Color(0xCC1E293B),
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, Color(0xFF475569)),
+                            modifier = Modifier.clickable(onClick = onTap),
+                        ) {
+                            Text(label, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    zoomBtn("−") { scale = (scale / 1.3f).coerceIn(minS, maxS) }
+                    zoomBtn("+") { scale = (scale * 1.3f).coerceIn(minS, maxS) }
+                    zoomBtn("⟲") { scale = 1f; offset = Offset.Zero }
+                }
             }
         }
         is SceneNode.Train -> {
@@ -232,9 +294,12 @@ fun Scene(
         }
         is SceneNode.Image -> {
             val bitmap = remember(node, assets[node.asset]) { decodeTile(assets[node.asset], node) }
-            val imageModifier = Modifier.size(node.width.dp, node.height.dp).then(if(node.borderColor!=null&&node.borderWidth>0f)Modifier.border(node.borderWidth.dp,parseColor(node.borderColor)) else Modifier)
+            val imageModifier = Modifier
+                .size(node.width.dp, node.height.dp)
+                .then(if (node.borderColor != null && node.borderWidth > 0f) Modifier.border(node.borderWidth.dp, parseColor(node.borderColor)) else Modifier)
+                .then(if (node.action != null) Modifier.clickable { onAction(node.action, node.payload) } else Modifier)
             if (bitmap != null) Image(bitmap = bitmap.asImageBitmap(), contentDescription = null, modifier = imageModifier, contentScale = if (node.fit == "fill") ContentScale.FillBounds else ContentScale.Fit)
-            else Text("🃏", fontSize = node.height.sp)
+            else Text("🃏", fontSize = node.height.sp, modifier = if (node.action != null) Modifier.clickable { onAction(node.action, node.payload) } else Modifier)
         }
         is SceneNode.Spacer -> Spacer(modifier = Modifier.height(node.size.dp))
         SceneNode.Divider -> HorizontalDivider()

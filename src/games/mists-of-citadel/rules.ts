@@ -49,6 +49,14 @@ export interface PendingScore {
   houndBonus: number;
 }
 
+export interface TurnDraft {
+  x: number;
+  y: number;
+  rot: number;
+  step: "place" | "claim";
+  claim: { feature: FeatureKind; segment: number; hound?: boolean } | "skip" | null;
+}
+
 export interface State {
   language: "ru" | "en";
   level: number;
@@ -64,6 +72,8 @@ export interface State {
   pending: { x: number; y: number; kind: TileKind; rot: number } | null;
   pendingScores: PendingScore[];
   page: number;
+  previewRot: number;
+  draft: TurnDraft | null;
   teamScore: number;
   targetScore: number;
   ghostSupply: number;
@@ -161,6 +171,8 @@ export function createInitialState(): State {
     pending: null,
     pendingScores: [],
     page: 0,
+    previewRot: 0,
+    draft: null,
     teamScore: 0,
     targetScore: cfg.targetScore * mult,
     ghostSupply: maxGhosts - 3,
@@ -431,6 +443,8 @@ function scoreIncompleteFinal(s: State): number {
 
 export function drawNextTile(s: State): void {
   s.page = 0;
+  s.previewRot = 0;
+  s.draft = null;
   s.pending = null;
   while (s.deck.length > 0) {
     s.current = s.deck.pop()!;
@@ -579,6 +593,17 @@ export function legalClaims(s: State, x: number, y: number): ClaimOption[] {
     out.push({ feature: "cemetery", segment: 0, labelRu: "Кладбище", labelEn: "Cemetery" });
   }
   return out;
+}
+
+export function legalClaimsForDraft(s: State, x: number, y: number, kind: TileKind, rot: number): ClaimOption[] {
+  const draftState: State = {
+    ...s,
+    board: {
+      ...s.board,
+      [key(x, y)]: { kind, rot, meeples: [], ghosts: 0 },
+    },
+  };
+  return legalClaims(draftState, x, y);
 }
 
 function banishFromBoard(s: State, count: number): number {

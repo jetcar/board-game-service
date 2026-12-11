@@ -16,8 +16,11 @@
   function row(children = [], opts = {}) {
     return { kind: "row", children, ...opts };
   }
-  function stack(children = []) {
-    return { kind: "stack", children };
+  function stack(children = [], opts = {}) {
+    return { kind: "stack", children, ...opts };
+  }
+  function zoomView(child, opts = {}) {
+    return { kind: "zoom-view", child, ...opts };
   }
   function meeple(color, opts = {}) {
     return { kind: "meeple", color, ...opts };
@@ -190,6 +193,8 @@
       pending: null,
       pendingScores: [],
       page: 0,
+      previewRot: 0,
+      draft: null,
       teamScore: 0,
       targetScore: cfg.targetScore * mult,
       ghostSupply: maxGhosts - 3,
@@ -417,6 +422,8 @@
   }
   function drawNextTile(s) {
     s.page = 0;
+    s.previewRot = 0;
+    s.draft = null;
     s.pending = null;
     while (s.deck.length > 0) {
       s.current = s.deck.pop();
@@ -543,6 +550,16 @@
       out.push({ feature: "cemetery", segment: 0, labelRu: "\u041A\u043B\u0430\u0434\u0431\u0438\u0449\u0435", labelEn: "Cemetery" });
     }
     return out;
+  }
+  function legalClaimsForDraft(s, x, y, kind, rot) {
+    const draftState = {
+      ...s,
+      board: {
+        ...s.board,
+        [key(x, y)]: { kind, rot, meeples: [], ghosts: 0 }
+      }
+    };
+    return legalClaims(draftState, x, y);
   }
   function banishFromBoard(s, count) {
     let removed = 0;
@@ -824,6 +841,96 @@
     }
     return column(rows, { gap: 0, align: "center" });
   }
+  function renderPhoneBoard(s, activePid, opts) {
+    const { minX, maxX, minY, maxY } = boardBounds(s);
+    const cellSize = 48;
+    const byCell = /* @__PURE__ */ new Map();
+    for (const o of opts) {
+      const k = key(o.x, o.y);
+      const list = byCell.get(k);
+      if (list) list.push(o);
+      else byCell.set(k, [o]);
+    }
+    const activeRot = s.draft ? s.draft.rot : s.previewRot;
+    const rows = [];
+    for (let y = minY; y <= maxY; y++) {
+      const cells = [];
+      for (let x = minX; x <= maxX; x++) {
+        const k = key(x, y);
+        if (s.draft && s.draft.x === x && s.draft.y === y && s.current) {
+          const draftTile = { kind: s.current, rot: s.draft.rot, meeples: [], ghosts: 0 };
+          const [col, rowIdx] = TILES[s.current].atlas;
+          const layers = [
+            image("tiles", {
+              crop: { x: col / ATLAS_COLS, y: rowIdx / ATLAS_ROWS, width: 1 / ATLAS_COLS, height: 1 / ATLAS_ROWS },
+              width: cellSize,
+              height: cellSize,
+              rotation: s.draft.rot * 90,
+              borderColor: "#FACC15",
+              borderWidth: 3
+            })
+          ];
+          if (s.draft.claim && s.draft.claim !== "skip") {
+            const idx = s.order.indexOf(activePid);
+            const color = PLAYER_COLORS[(idx >= 0 ? idx : 0) % PLAYER_COLORS.length];
+            const previewMeeple = { player: activePid, feature: s.draft.claim.feature, segment: s.draft.claim.segment, hound: s.draft.claim.hound };
+            layers.push(meeple(color, { role: meepleRole(previewMeeple.feature), ...meepleOffset(draftTile, previewMeeple, cellSize) }));
+            if (previewMeeple.hound) {
+              layers.push(tokenNode("hound", Math.round(cellSize * 0.44)));
+            }
+          }
+          cells.push(stack(layers, s.draft.step === "place" ? { action: "rotate" } : {}));
+          continue;
+        }
+        const tile = tileAt(s, x, y);
+        if (tile) {
+          const layers = [tileNode(tile.kind, cellSize, tile.rot)];
+          for (const m of tile.meeples) {
+            const idx = s.order.indexOf(m.player);
+            const color = PLAYER_COLORS[(idx >= 0 ? idx : 0) % PLAYER_COLORS.length];
+            layers.push(meeple(color, { role: meepleRole(m.feature), ...meepleOffset(tile, m, cellSize) }));
+            if (m.hound) {
+              layers.push(tokenNode("hound", Math.round(cellSize * 0.44)));
+            }
+          }
+          if (tile.sealed) {
+            layers.push(tokenNode("seal", Math.round(cellSize * 0.56)));
+          }
+          if (tile.ghosts > 0) {
+            const ghostSize = Math.round(cellSize * 0.48);
+            const ghostOverlay = tile.ghosts === 1 ? tokenNode("ghost", ghostSize) : row([tokenNode("ghost", Math.round(ghostSize * 0.85)), text(`\xD7${tile.ghosts}`, { size: "s", weight: "bold", color: "#E0F2FE" })], { gap: 1, align: "center" });
+            layers.push(ghostOverlay);
+          }
+          cells.push(layers.length === 1 ? layers[0] : stack(layers));
+          continue;
+        }
+        const cellOpts = s.phase === "place" && s.draft?.step !== "claim" ? byCell.get(k) : void 0;
+        if (cellOpts && cellOpts.length > 0) {
+          const legalAtRot = cellOpts.some((o) => o.rot === activeRot);
+          const borderColor = legalAtRot ? "#22C55E" : "#F59E0B";
+          const hintLabel = legalAtRot ? "+" : "\u21BB";
+          cells.push(
+            stack(
+              [
+                image("empty", { width: cellSize, height: cellSize, borderColor, borderWidth: legalAtRot ? 3 : 2 }),
+                text(hintLabel, { size: "m", weight: "bold", color: borderColor })
+              ],
+              { action: "select-cell", payload: `${x},${y}` }
+            )
+          );
+          continue;
+        }
+        cells.push(image("empty", { width: cellSize, height: cellSize, borderColor: "#1E293B", borderWidth: 1 }));
+      }
+      rows.push(row(cells, { gap: 0, align: "center" }));
+    }
+    return zoomView(column(rows, { gap: 0, align: "center" }), {
+      height: 320,
+      minScale: 0.4,
+      maxScale: 3,
+      key: `mists-board-${s.turnsPlayed}`
+    });
+  }
   var game = {
     id: "mists-of-citadel",
     title: "\u0422\u0443\u043C\u0430\u043D\u044B \u0446\u0438\u0442\u0430\u0434\u0435\u043B\u0438",
@@ -885,6 +992,79 @@
       const active = s.order[s.turn % s.order.length];
       if (a.playerId !== active) return;
       if (s.phase === "place") {
+        if (a.type === "select-cell" && s.current) {
+          const m = String(a.payload ?? "").match(/^(\d+),(\d+)$/);
+          if (!m) return;
+          const x = Number(m[1]);
+          const y = Number(m[2]);
+          const legalRots = [0, 1, 2, 3].filter((r) => isLegalPlacement(s, x, y, s.current, r));
+          if (!legalRots.length) return;
+          const chosenRot = legalRots.includes(s.previewRot) ? s.previewRot : legalRots[0];
+          s.previewRot = chosenRot;
+          s.draft = { x, y, rot: chosenRot, step: "place", claim: null };
+          return;
+        }
+        if (a.type === "rotate" && s.current) {
+          if (s.draft && s.draft.step === "place") {
+            const legalRots = [0, 1, 2, 3].filter((r) => isLegalPlacement(s, s.draft.x, s.draft.y, s.current, r));
+            if (!legalRots.length) return;
+            const idx = legalRots.indexOf(s.draft.rot);
+            const nextRot = legalRots[(idx + 1) % legalRots.length];
+            s.draft.rot = nextRot;
+            s.previewRot = nextRot;
+          } else if (!s.draft) {
+            s.previewRot = (s.previewRot + 1) % 4;
+          }
+          return;
+        }
+        if (a.type === "to-claim" && s.draft && s.current) {
+          if (!isLegalPlacement(s, s.draft.x, s.draft.y, s.current, s.draft.rot)) return;
+          s.draft.step = "claim";
+          return;
+        }
+        if (a.type === "select-claim" && s.draft && s.draft.step === "claim" && s.current) {
+          if (a.payload === "skip") {
+            s.draft.claim = "skip";
+            return;
+          }
+          const [feature, segStr, houndFlag] = String(a.payload ?? "").split(":");
+          const seg = Number(segStr);
+          const choice = legalClaimsForDraft(s, s.draft.x, s.draft.y, s.current, s.draft.rot).find(
+            (c) => c.feature === feature && c.segment === seg
+          );
+          if (!choice || meeplesAvailable(s, a.playerId) <= 0) return;
+          const useHound = houndFlag === "hound" && s.houndPool > 0;
+          s.draft.claim = { feature: choice.feature, segment: choice.segment, ...useHound ? { hound: true } : {} };
+          return;
+        }
+        if (a.type === "reset-turn") {
+          s.draft = null;
+          return;
+        }
+        if (a.type === "confirm-turn" && s.draft && s.current) {
+          const { x, y, rot, claim } = s.draft;
+          s.draft = null;
+          if (!applyPlacement(s, x, y, rot)) return;
+          if (s.phase === "claim" && s.pending) {
+            if (claim && claim !== "skip" && meeplesAvailable(s, a.playerId) > 0) {
+              const valid = legalClaims(s, s.pending.x, s.pending.y).find(
+                (c) => c.feature === claim.feature && c.segment === claim.segment
+              );
+              if (valid) {
+                const useHound = Boolean(claim.hound) && s.houndPool > 0;
+                if (useHound) s.houndPool--;
+                tileAt(s, s.pending.x, s.pending.y).meeples.push({
+                  player: a.playerId,
+                  feature: valid.feature,
+                  segment: valid.segment,
+                  ...useHound ? { hound: true } : {}
+                });
+              }
+            }
+            finishClaimPhase(s, a.playerId);
+          }
+          return;
+        }
         if (a.type === "page") {
           const opts = legalOptions(s);
           const page = Number(a.payload);
@@ -896,6 +1076,7 @@
         if (a.type === "place") {
           const m = String(a.payload ?? "").match(/^(\d+),(\d+),(\d+)$/);
           if (!m) return;
+          s.draft = null;
           applyPlacement(s, Number(m[1]), Number(m[2]), Number(m[3]));
           return;
         }
@@ -1063,7 +1244,6 @@
       );
       const players = {};
       const opts = s.phase === "place" ? legalOptions(s) : [];
-      const shown = opts.slice(s.page * 5, s.page * 5 + 5);
       for (const p of ctx.players) {
         if (s.phase === "finished") {
           players[p.id] = column(
@@ -1090,32 +1270,112 @@
         }
         const children = [
           text(tr(s, "\u0422\u0432\u043E\u0439 \u0445\u043E\u0434", "Your turn"), { size: "l", weight: "bold", color: "#FDE047" }),
-          text(tr(s, `\u041E\u0447\u043A\u0438: ${s.teamScore}/${s.targetScore} \xB7 \u{1F47B} \u0437\u0430\u043F\u0430\u0441: ${s.ghostSupply}/${s.maxGhosts} \xB7 \u0441\u0442\u0440\u0430\u0436\u0438: ${meeplesAvailable(s, p.id)}/${maxM}`, `Score: ${s.teamScore}/${s.targetScore} \xB7 \u{1F47B} supply: ${s.ghostSupply}/${s.maxGhosts} \xB7 guards: ${meeplesAvailable(s, p.id)}/${maxM}`), { size: "s", color: "#94A3B8" })
+          text(tr(s, `\u041E\u0447\u043A\u0438: ${s.teamScore}/${s.targetScore} \xB7 \u{1F47B} \u0437\u0430\u043F\u0430\u0441: ${s.ghostSupply}/${s.maxGhosts} \xB7 \u0441\u0442\u0440\u0430\u0436\u0438: ${meeplesAvailable(s, p.id)}/${maxM}`, `Score: ${s.teamScore}/${s.targetScore} \xB7 \u{1F47B} supply: ${s.ghostSupply}/${s.maxGhosts} \xB7 guards: ${meeplesAvailable(s, p.id)}/${maxM}`), { size: "s", color: "#94A3B8" }),
+          renderPhoneBoard(s, p.id, opts)
         ];
         if (s.phase === "place" && s.current) {
-          children.push(tileNode(s.current, 120, 0));
-          children.push(text(tr(s, TILES[s.current].ru, TILES[s.current].en), { size: "m", weight: "bold" }));
-          for (const o of shown) {
-            const tags = [];
-            if (o.closesMist) tags.push(tr(s, "\u2728 \u0437\u0430\u043A\u0440\u043E\u0435\u0442 \u0442\u0443\u043C\u0430\u043D", "\u2728 closes mist"));
-            else if (o.ghostsAdded > 0) tags.push(`\u{1F47B}+${o.ghostsAdded}`);
-            if (o.scoreHint > 0) tags.push(`+${o.scoreHint} \u043E\u0447.`);
-            const suffix = tags.length ? ` \xB7 ${tags.join(" ")}` : "";
-            children.push(
-              button(`${coordLabel(o.x, o.y)} \xB7 ${o.rot * 90}\xB0${suffix}`, "place", {
-                payload: `${o.x},${o.y},${o.rot}`
-              })
-            );
-          }
-          if (opts.length > 5) {
+          const draft = s.draft;
+          const activeRot = draft ? draft.rot : s.previewRot;
+          if (!draft || draft.step === "place") {
             children.push(
               row(
                 [
-                  button("\u2190", "page", { payload: String(Math.max(0, s.page - 1)), disabled: s.page === 0 }),
-                  text(`${s.page + 1}/${Math.ceil(opts.length / 5)}`),
-                  button("\u2192", "page", { payload: String(s.page + 1), disabled: (s.page + 1) * 5 >= opts.length })
+                  tileNode(s.current, 64, activeRot),
+                  column(
+                    [
+                      text(tr(s, TILES[s.current].ru, TILES[s.current].en), { size: "m", weight: "bold" }),
+                      text(tr(s, `\u041F\u043E\u0432\u043E\u0440\u043E\u0442: ${activeRot * 90}\xB0`, `Rotation: ${activeRot * 90}\xB0`), { size: "s", color: "#94A3B8" })
+                    ],
+                    { gap: 2, align: "start" }
+                  ),
+                  button(tr(s, "\u21BB \u041F\u043E\u0432\u0435\u0440\u043D\u0443\u0442\u044C", "\u21BB Rotate"), "rotate")
                 ],
                 { gap: 10, align: "center" }
+              )
+            );
+            if (draft) {
+              const optInfo = opts.find((o) => o.x === draft.x && o.y === draft.y && o.rot === draft.rot);
+              const tags = [];
+              if (optInfo?.closesMist) tags.push(tr(s, "\u2728 \u0437\u0430\u043A\u0440\u043E\u0435\u0442 \u0442\u0443\u043C\u0430\u043D", "\u2728 closes mist"));
+              else if ((optInfo?.ghostsAdded ?? 0) > 0) tags.push(`\u{1F47B}+${optInfo.ghostsAdded}`);
+              if ((optInfo?.scoreHint ?? 0) > 0) tags.push(`+${optInfo.scoreHint} \u043E\u0447.`);
+              const tagSuffix = tags.length ? ` \xB7 ${tags.join(" ")}` : "";
+              children.push(
+                text(
+                  tr(s, `\u0412\u044B\u0431\u0440\u0430\u043D\u043E: ${coordLabel(draft.x, draft.y)} \xB7 ${draft.rot * 90}\xB0${tagSuffix}`, `Selected: ${coordLabel(draft.x, draft.y)} \xB7 ${draft.rot * 90}\xB0${tagSuffix}`),
+                  { size: "m", weight: "bold", color: "#FACC15" }
+                )
+              );
+              const claims = meeplesAvailable(s, p.id) > 0 ? legalClaimsForDraft(s, draft.x, draft.y, s.current, draft.rot) : [];
+              if (claims.length > 0) {
+                children.push(button(tr(s, "\u0414\u0430\u043B\u0435\u0435: \u043F\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u0441\u0442\u0440\u0430\u0436\u0430 \u2192", "Next: place guard \u2192"), "to-claim"));
+                children.push(
+                  row(
+                    [
+                      button(tr(s, "\u21A9 \u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C", "\u21A9 Reset"), "reset-turn", { variant: "ghost" }),
+                      button(tr(s, "\u2705 \u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044C (\u0431\u0435\u0437 \u0441\u0442\u0440\u0430\u0436\u0430)", "\u2705 Confirm (no guard)"), "confirm-turn", { variant: "ghost" })
+                    ],
+                    { gap: 8, align: "stretch" }
+                  )
+                );
+              } else {
+                children.push(
+                  row(
+                    [
+                      button(tr(s, "\u21A9 \u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C", "\u21A9 Reset"), "reset-turn", { variant: "ghost" }),
+                      button(tr(s, "\u2705 \u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044C \u0445\u043E\u0434", "\u2705 Confirm turn"), "confirm-turn")
+                    ],
+                    { gap: 8, align: "stretch" }
+                  )
+                );
+              }
+            } else {
+              children.push(
+                text(
+                  tr(s, "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u0437\u0435\u043B\u0451\u043D\u0443\u044E \u043A\u043B\u0435\u0442\u043A\u0443 \u043D\u0430 \u043A\u0430\u0440\u0442\u0435 (\u0436\u0451\u043B\u0442\u0430\u044F \u2014 \u043F\u043E\u0432\u0435\u0440\u043D\u0451\u0442 \u0442\u0430\u0439\u043B)", "Tap a green cell on the map (amber auto-rotates)"),
+                  { size: "s", color: "#7DD3FC" }
+                )
+              );
+            }
+          } else {
+            const claims = meeplesAvailable(s, p.id) > 0 ? legalClaimsForDraft(s, draft.x, draft.y, s.current, draft.rot) : [];
+            children.push(
+              text(
+                tr(s, `\u041A\u0443\u0434\u0430 \u043F\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u0441\u0442\u0440\u0430\u0436\u0430 \u043D\u0430 ${coordLabel(draft.x, draft.y)}?`, `Where to place guard at ${coordLabel(draft.x, draft.y)}?`),
+                { size: "m", weight: "bold", color: "#FACC15" }
+              )
+            );
+            for (const c of claims) {
+              const isBaseSelected = draft.claim && draft.claim !== "skip" && draft.claim.feature === c.feature && draft.claim.segment === c.segment && !draft.claim.hound;
+              const isHoundSelected = draft.claim && draft.claim !== "skip" && draft.claim.feature === c.feature && draft.claim.segment === c.segment && Boolean(draft.claim.hound);
+              children.push(
+                button(tr(s, `\u0417\u0430\u043D\u044F\u0442\u044C: ${c.labelRu}`, `Claim: ${c.labelEn}`), "select-claim", {
+                  payload: `${c.feature}:${c.segment}`,
+                  variant: isBaseSelected ? "primary" : "ghost"
+                })
+              );
+              if (s.houndPool > 0) {
+                children.push(
+                  button(tr(s, `\u0417\u0430\u043D\u044F\u0442\u044C + \u{1F415} \u0413\u043E\u043D\u0447\u0430\u044F: ${c.labelRu}`, `Claim + \u{1F415} Hound: ${c.labelEn}`), "select-claim", {
+                    payload: `${c.feature}:${c.segment}:hound`,
+                    variant: isHoundSelected ? "primary" : "ghost"
+                  })
+                );
+              }
+            }
+            children.push(
+              button(tr(s, "\u0411\u0435\u0437 \u0441\u0442\u0440\u0430\u0436\u0430", "No guard"), "select-claim", {
+                payload: "skip",
+                variant: draft.claim === "skip" || draft.claim === null ? "primary" : "ghost"
+              })
+            );
+            children.push(
+              row(
+                [
+                  button(tr(s, "\u21A9 \u0412 \u043D\u0430\u0447\u0430\u043B\u043E \u0445\u043E\u0434\u0430", "\u21A9 Start of turn"), "reset-turn", { variant: "ghost" }),
+                  button(tr(s, "\u2705 \u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044C", "\u2705 Confirm"), "confirm-turn")
+                ],
+                { gap: 8, align: "stretch" }
               )
             );
           }

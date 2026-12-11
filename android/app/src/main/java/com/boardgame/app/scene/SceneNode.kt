@@ -62,7 +62,19 @@ sealed class SceneNode {
         val align: Align = Align.START,
     ) : SceneNode()
 
-    data class Stack(val children: List<SceneNode> = emptyList()) : SceneNode()
+    data class Stack(
+        val children: List<SceneNode> = emptyList(),
+        val action: String? = null,
+        val payload: Any? = null,
+    ) : SceneNode()
+
+    data class ZoomView(
+        val child: SceneNode,
+        val height: Float = 340f,
+        val minScale: Float = 0.4f,
+        val maxScale: Float = 3.0f,
+        val key: String? = null,
+    ) : SceneNode()
 
     data class CardDeck(val children: List<SceneNode> = emptyList(), val key: String? = null) : SceneNode()
 
@@ -117,6 +129,8 @@ sealed class SceneNode {
         val borderColor: String? = null,
         val borderWidth: Float = 0f,
         val fit: String = "contain",
+        val action: String? = null,
+        val payload: Any? = null,
     ) : SceneNode()
 
     data class Spacer(val size: Float = 16f) : SceneNode()
