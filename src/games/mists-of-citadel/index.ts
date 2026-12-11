@@ -1,5 +1,7 @@
 import tilesAtlas from "./assets/mists-tiles-atlas.png";
 import tokensAtlas from "./assets/mists-tokens.png";
+import rotateLeftIcon from "./assets/rotate-left.png";
+import rotateRightIcon from "./assets/rotate-right.png";
 import type { Ctx, Game, PlayerAction, PlayerInfo, RenderResult, SceneNode } from "../../sdk/types.js";
 import { button, column, image, meeple, row, stack, text, zoomView } from "../../sdk/scene.js";
 import { ATLAS_COLS, ATLAS_ROWS, TILES, type TileKind } from "./tiles.js";
@@ -261,6 +263,8 @@ export const game: Game<State> = {
     tiles: tilesAtlas,
     tokens: tokensAtlas,
     empty: EMPTY_TILE,
+    rotateLeft: rotateLeftIcon,
+    rotateRight: rotateRightIcon,
   },
 
   setup(): State {
@@ -330,16 +334,17 @@ export const game: Game<State> = {
         s.draft = { x, y, rot: chosenRot, step: "place", claim: null };
         return;
       }
-      if (a.type === "rotate" && s.current) {
+      if ((a.type === "rotate" || a.type === "rotate-right" || a.type === "rotate-left") && s.current) {
+        const delta = a.type === "rotate-left" ? -1 : 1;
         if (s.draft && s.draft.step === "place") {
           const legalRots = [0, 1, 2, 3].filter((r) => isLegalPlacement(s, s.draft!.x, s.draft!.y, s.current!, r));
           if (!legalRots.length) return;
           const idx = legalRots.indexOf(s.draft.rot);
-          const nextRot = legalRots[(idx + 1) % legalRots.length];
+          const nextRot = legalRots[(idx + delta + legalRots.length) % legalRots.length];
           s.draft.rot = nextRot;
           s.previewRot = nextRot;
         } else if (!s.draft) {
-          s.previewRot = (s.previewRot + 1) % 4;
+          s.previewRot = (s.previewRot + delta + 4) % 4;
         }
         return;
       }
@@ -639,17 +644,17 @@ export const game: Game<State> = {
           children.push(
             row(
               [
-                tileNode(s.current, 64, activeRot),
-                column(
-                  [
-                    text(tr(s, TILES[s.current].ru, TILES[s.current].en), { size: "m", weight: "bold" }),
-                    text(tr(s, `Поворот: ${activeRot * 90}°`, `Rotation: ${activeRot * 90}°`), { size: "s", color: "#94A3B8" }),
-                  ],
-                  { gap: 2, align: "start" },
-                ),
-                button(tr(s, "↻ Повернуть", "↻ Rotate"), "rotate"),
+                image("rotateLeft", { width: 52, height: 52, action: "rotate-left" }),
+                tileNode(s.current, 68, activeRot),
+                image("rotateRight", { width: 52, height: 52, action: "rotate-right" }),
               ],
-              { gap: 10, align: "center" },
+              { gap: 16, align: "center" },
+            ),
+          );
+          children.push(
+            text(
+              `${tr(s, TILES[s.current].ru, TILES[s.current].en)} · ${activeRot * 90}°`,
+              { size: "s", weight: "bold", color: "#CBD5E1" },
             ),
           );
 
