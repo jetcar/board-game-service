@@ -70,7 +70,9 @@ jobs:
 
       - name: Build TV & Phone Release APKs
         working-directory: android
-        run: ./gradlew assembleTvRelease assemblePhoneRelease --no-daemon
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleTvRelease assemblePhoneRelease --no-daemon
 
       - name: Prepare release assets
         run: |
@@ -102,6 +104,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.name }}
+          target_commitish: ${{ github.sha }}
           name: "Board Game Service ${{ steps.tag.outputs.name }}"
           prerelease: ${{ steps.tag.outputs.prerelease }}
           generate_release_notes: true
