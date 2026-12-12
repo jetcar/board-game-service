@@ -105,7 +105,7 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
         overflow: overflow.clone(),
     };
 
-    let writer = tokio::spawn(async move {
+    let mut writer = tokio::spawn(async move {
         while let Some(msg) = rx.recv().await {
             let is_close = matches!(msg, Message::Close(_));
             if ws_tx.send(msg).await.is_err() {
@@ -118,8 +118,10 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
         }
         let _ = ws_tx.close().await;
     });
+    let writer_abort = writer.abort_handle();
 
     let mut joined: Option<Joined> = None;
+    let mut slow_disconnect = false;
     let join_deadline = tokio::time::sleep(JOIN_TIMEOUT);
     tokio::pin!(join_deadline);
 
@@ -135,6 +137,7 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
                 }
                 _ = overflow.notified() => {
                     warn!("dropping slow unjoined peer");
+                    slow_disconnect = true;
                     break;
                 }
                 msg = ws_rx.next() => msg,
@@ -143,6 +146,7 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
             tokio::select! {
                 _ = overflow.notified() => {
                     warn!("disconnecting slow peer (outgoing queue full)");
+                    slow_disconnect = true;
                     break;
                 }
                 msg = ws_rx.next() => msg,
@@ -366,7 +370,16 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
     }
 
     drop(peer);
-    let _ = writer.await;
+    if slow_disconnect {
+        writer_abort.abort();
+        let _ = writer.await;
+    } else if tokio::time::timeout(Duration::from_secs(2), &mut writer)
+        .await
+        .is_err()
+    {
+        writer_abort.abort();
+        let _ = writer.await;
+    }
 }
 
 #[tokio::main]
