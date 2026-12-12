@@ -118,8 +118,19 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
             ws_rx.next().await
         };
 
-        let Some(Ok(msg)) = next_msg else {
-            break;
+        let msg = match next_msg {
+            Some(Ok(msg)) => msg,
+            Some(Err(err)) => {
+                let err_text = err.to_string();
+                if err_text.contains("Capacity") || err_text.contains("too long") || err_text.contains("too big") {
+                    let _ = tx.send(Message::Close(Some(CloseFrame {
+                        code: 1009,
+                        reason: "Message too big".into(),
+                    })));
+                }
+                break;
+            }
+            None => break,
         };
 
         match msg {
