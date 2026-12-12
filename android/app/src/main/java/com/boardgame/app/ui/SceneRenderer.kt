@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -180,6 +181,22 @@ fun Scene(
             }
             Canvas(Modifier.fillMaxWidth().height(292.dp).background(Color(0xFF123C40))) {
                 drawTrain(drawContext.canvas.nativeCanvas, node, density, trainArt, size.width, size.height)
+            }
+        }
+        is SceneNode.SettlersBoard -> {
+            val atlas = remember(assets[node.asset]) { decodeAsset(assets[node.asset]) }
+            val seaFrame = remember(assets["seaFrame"]) { decodeAsset(assets["seaFrame"]) }
+            val tapMod = if (node.targets.isNotEmpty()) {
+                Modifier.pointerInput(node) {
+                    detectTapGestures { tap ->
+                        findSettlersTargetHit(node, size.width.toFloat(), size.height.toFloat(), density, tap)?.let { t ->
+                            onAction(t.action, t.payload)
+                        }
+                    }
+                }
+            } else Modifier
+            Canvas(Modifier.width(node.width.dp).height(node.height.dp).then(tapMod)) {
+                drawSettlersBoard(drawContext.canvas.nativeCanvas, node, density, atlas, seaFrame, size.width, size.height)
             }
         }
         is SceneNode.BanditStatus -> {
@@ -509,3 +526,383 @@ private fun drawLoot(canvas: android.graphics.Canvas, kind: String, x: Float, y:
             }
         }
     }
+
+private fun drawSettlersBoard(
+    canvas: android.graphics.Canvas,
+    board: SceneNode.SettlersBoard,
+    density: Float,
+    atlas: Bitmap?,
+    seaFrame: Bitmap?,
+    width: Float,
+    height: Float,
+) {
+    if (board.hexes.isEmpty()) return
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+    val sqrt3 = kotlin.math.sqrt(3f)
+    val radius = minOf(width / (8.4f * sqrt3), height / 13.0f)
+    val hexW = sqrt3 * radius
+    val cx0 = width / 2f
+    val cy0 = height / 2f
+
+    // Continuous one-piece hexagonal sea frame around the island.
+    if (seaFrame != null) {
+        canvas.drawBitmap(seaFrame, null, RectF(0f, 0f, width, height), bitmapPaint)
+    } else {
+        val outerR = radius * 6.35f
+        val outerPath = AndroidPath().apply {
+            for (i in 0 until 6) {
+                val a = Math.toRadians(60.0 * i)
+                val ox = cx0 + outerR * kotlin.math.cos(a).toFloat()
+                val oy = cy0 + outerR * kotlin.math.sin(a).toFloat()
+                if (i == 0) moveTo(ox, oy) else lineTo(ox, oy)
+            }
+            close()
+        }
+        paint.style = Paint.Style.FILL
+        paint.color = android.graphics.Color.rgb(54, 152, 184)
+        canvas.drawPath(outerPath, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 8f * density
+        paint.color = android.graphics.Color.rgb(90, 66, 40)
+        canvas.drawPath(outerPath, paint)
+        paint.strokeWidth = 4.5f * density
+        paint.color = android.graphics.Color.rgb(223, 192, 142)
+        canvas.drawPath(outerPath, paint)
+    }
+
+    val seaDirs = listOf(0 to 1, -1 to 1, -1 to 0, 0 to -1, 1 to -1, 1 to 0)
+    val seaCenters = mutableMapOf<Pair<Int, Int>, Pair<Float, Float>>()
+    for (r in -3..3) {
+        for (q in -3..3) {
+            if (maxOf(kotlin.math.abs(q), kotlin.math.abs(r), kotlin.math.abs(q + r)) != 3) continue
+            seaCenters[q to r] = (cx0 + hexW * (q + r * 0.5f)) to (cy0 + 1.5f * radius * r)
+        }
+    }
+
+    val vertexPos = mutableMapOf<String, Pair<Float, Float>>()
+    val edgePos = mutableMapOf<String, Pair<Pair<Float, Float>, Pair<Float, Float>>>()
+    val edgeSeaTile = mutableMapOf<String, Pair<Float, Float>>()
+
+    for (hex in board.hexes) {
+        val cx = cx0 + hexW * (hex.q + hex.r * 0.5f)
+        val cy = cy0 + 1.5f * radius * hex.r
+        val corners = Array(6) { i ->
+            val angle = Math.toRadians(30.0 + 60.0 * i)
+            Pair(cx + radius * kotlin.math.cos(angle).toFloat(), cy + radius * kotlin.math.sin(angle).toFloat())
+        }
+        for (i in 0 until minOf(6, hex.vertices.size)) {
+            vertexPos[hex.vertices[i]] = corners[i]
+        }
+        for (i in 0 until minOf(6, hex.edges.size)) {
+            edgePos[hex.edges[i]] = Pair(corners[i], corners[(i + 1) % 6])
+            val (dq, dr) = seaDirs[i]
+            seaCenters[(hex.q + dq) to (hex.r + dr)]?.let { edgeSeaTile[hex.edges[i]] = it }
+        }
+
+        val hexPath = AndroidPath().apply {
+            moveTo(corners[0].first, corners[0].second)
+            for (i in 1 until 6) lineTo(corners[i].first, corners[i].second)
+            close()
+        }
+
+        canvas.save()
+        canvas.clipPath(hexPath)
+        if (atlas != null) {
+            val (col, row) = when (hex.terrain) {
+                "wood" -> 0 to 0
+                "grain" -> 1 to 0
+                "wool" -> 2 to 0
+                "brick" -> 0 to 1
+                "ore" -> 1 to 1
+                else -> 2 to 1
+            }
+            val src = android.graphics.Rect(
+                atlas.width * col / 3,
+                atlas.height * row / 2,
+                atlas.width * (col + 1) / 3,
+                atlas.height * (row + 1) / 2,
+            )
+            val dstW = hexW / 0.96f
+            val dstH = (2f * radius) / 0.74f
+            val dst = RectF(cx - dstW / 2f, cy - dstH / 2f, cx + dstW / 2f, cy + dstH / 2f)
+            canvas.drawBitmap(atlas, src, dst, bitmapPaint)
+        } else {
+            paint.style = Paint.Style.FILL
+            paint.color = when (hex.terrain) {
+                "wood" -> android.graphics.Color.rgb(46, 108, 59)
+                "grain" -> android.graphics.Color.rgb(212, 173, 62)
+                "wool" -> android.graphics.Color.rgb(122, 179, 77)
+                "brick" -> android.graphics.Color.rgb(184, 92, 56)
+                "ore" -> android.graphics.Color.rgb(112, 122, 134)
+                else -> android.graphics.Color.rgb(214, 180, 114)
+            }
+            canvas.drawPath(hexPath, paint)
+        }
+        canvas.restore()
+
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1.4f * density
+        paint.color = android.graphics.Color.rgb(90, 70, 50)
+        canvas.drawPath(hexPath, paint)
+
+        if (hex.label.isNotEmpty()) {
+            val badgeR = radius * 0.15f
+            val by = cy - radius * 0.55f
+            paint.style = Paint.Style.FILL
+            paint.color = android.graphics.Color.argb(198, 16, 24, 39)
+            canvas.drawCircle(cx, by, badgeR, paint)
+            paint.color = android.graphics.Color.rgb(245, 242, 234)
+            paint.textAlign = Paint.Align.CENTER
+            paint.isFakeBoldText = true
+            paint.textSize = radius * 0.19f
+            canvas.drawText(hex.label, cx, by + radius * 0.065f, paint)
+        }
+
+        if (hex.number > 0) {
+            val chitR = radius * 0.30f
+            val cyChit = cy + radius * 0.05f
+            paint.style = Paint.Style.FILL
+            paint.color = android.graphics.Color.rgb(244, 230, 204)
+            canvas.drawCircle(cx, cyChit, chitR, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.6f * density
+            paint.color = android.graphics.Color.rgb(90, 70, 50)
+            canvas.drawCircle(cx, cyChit, chitR, paint)
+
+            val isHot = hex.number == 6 || hex.number == 8
+            paint.style = Paint.Style.FILL
+            paint.color = if (isHot) android.graphics.Color.rgb(201, 51, 43) else android.graphics.Color.rgb(35, 26, 18)
+            paint.textAlign = Paint.Align.CENTER
+            paint.isFakeBoldText = true
+            paint.textSize = radius * 0.29f
+            canvas.drawText(hex.number.toString(), cx, cyChit + radius * 0.075f, paint)
+
+            val dots = 6 - kotlin.math.abs(7 - hex.number)
+            val dotSpacing = radius * 0.082f
+            val startX = cx - (dots - 1) * dotSpacing / 2f
+            val dotY = cyChit + radius * 0.18f
+            for (d in 0 until dots) {
+                canvas.drawCircle(startX + d * dotSpacing, dotY, radius * 0.026f, paint)
+            }
+        }
+    }
+
+    for (port in board.ports) {
+        val seg = edgePos[port.edge] ?: continue
+        val (a, b) = seg
+        val mx = (a.first + b.first) / 2f
+        val my = (a.second + b.second) / 2f
+        val seaCenter = edgeSeaTile[port.edge]
+        val sx = seaCenter?.first ?: (mx + (mx - cx0) * 0.35f)
+        val sy = seaCenter?.second ?: (my + (my - cy0) * 0.35f)
+        val dx = sx - mx
+        val dy = sy - my
+        val len = kotlin.math.hypot(dx, dy).coerceAtLeast(1f)
+        val nx = -dy / len
+        val ny = dx / len
+
+        val pierX = mx + dx * 0.38f
+        val pierY = my + dy * 0.38f
+        val px = mx + dx * 0.44f - nx * radius * 0.22f
+        val py = my + dy * 0.44f - ny * radius * 0.22f
+
+        paint.style = Paint.Style.STROKE
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeWidth = 4f * density
+        paint.color = android.graphics.Color.rgb(110, 71, 38)
+        canvas.drawLine(a.first, a.second, pierX, pierY, paint)
+        canvas.drawLine(b.first, b.second, pierX, pierY, paint)
+        paint.strokeWidth = 2.2f * density
+        paint.color = android.graphics.Color.rgb(200, 150, 94)
+        canvas.drawLine(a.first, a.second, pierX, pierY, paint)
+        canvas.drawLine(b.first, b.second, pierX, pierY, paint)
+
+        val portR = radius * 0.23f
+        val badgeColor = when (port.resource) {
+            "wood" -> android.graphics.Color.rgb(46, 125, 68)
+            "brick" -> android.graphics.Color.rgb(191, 90, 54)
+            "grain" -> android.graphics.Color.rgb(214, 168, 46)
+            "wool" -> android.graphics.Color.rgb(122, 184, 72)
+            "ore" -> android.graphics.Color.rgb(112, 128, 144)
+            else -> android.graphics.Color.rgb(244, 230, 204)
+        }
+        paint.style = Paint.Style.FILL
+        paint.color = badgeColor
+        canvas.drawCircle(px, py, portR, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1.6f * density
+        paint.color = android.graphics.Color.rgb(245, 242, 234)
+        canvas.drawCircle(px, py, portR, paint)
+
+        val textColor = if (port.resource == null || port.resource == "grain") {
+            android.graphics.Color.rgb(28, 22, 16)
+        } else {
+            android.graphics.Color.rgb(255, 255, 255)
+        }
+        paint.style = Paint.Style.FILL
+        paint.color = textColor
+        paint.textAlign = Paint.Align.CENTER
+        paint.isFakeBoldText = true
+        paint.textSize = radius * 0.17f
+        val resTag = when (port.resource) {
+            "wood" -> "ЛЕС"
+            "brick" -> "ГЛН"
+            "grain" -> "ЗРН"
+            "wool" -> "ОВЦ"
+            "ore" -> "РУД"
+            else -> "?"
+        }
+        canvas.drawText("${port.rate}:1", px, py - radius * 0.01f, paint)
+        paint.textSize = radius * 0.125f
+        canvas.drawText(resTag, px, py + radius * 0.135f, paint)
+    }
+
+    for (road in board.roads) {
+        val seg = edgePos[road.edge] ?: continue
+        val (a, b) = seg
+        val x1 = a.first + (b.first - a.first) * 0.14f
+        val y1 = a.second + (b.second - a.second) * 0.14f
+        val x2 = b.first + (a.first - b.first) * 0.14f
+        val y2 = b.second + (a.second - b.second) * 0.14f
+        paint.style = Paint.Style.STROKE
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeWidth = 8.5f * density
+        paint.color = android.graphics.Color.rgb(16, 24, 39)
+        canvas.drawLine(x1, y1, x2, y2, paint)
+        paint.strokeWidth = 5.2f * density
+        paint.color = try { android.graphics.Color.parseColor(road.color) } catch (_: Exception) { android.graphics.Color.WHITE }
+        canvas.drawLine(x1, y1, x2, y2, paint)
+    }
+
+    for (building in board.buildings) {
+        val pos = vertexPos[building.vertex] ?: continue
+        val vx = pos.first
+        val vy = pos.second
+        val fillColor = try { android.graphics.Color.parseColor(building.color) } catch (_: Exception) { android.graphics.Color.WHITE }
+        val shape = AndroidPath()
+        if (building.level >= 2) {
+            val w = 11f * density
+            val h = 10f * density
+            shape.apply {
+                moveTo(vx - w, vy + h * 0.8f)
+                lineTo(vx - w, vy - h * 0.2f)
+                lineTo(vx - w * 0.2f, vy - h * 0.2f)
+                lineTo(vx - w * 0.2f, vy - h * 0.7f)
+                lineTo(vx + w * 0.4f, vy - h * 1.15f)
+                lineTo(vx + w, vy - h * 0.7f)
+                lineTo(vx + w, vy + h * 0.8f)
+                close()
+            }
+        } else {
+            val w = 7.5f * density
+            val h = 7.5f * density
+            shape.apply {
+                moveTo(vx, vy - h * 1.05f)
+                lineTo(vx + w, vy - h * 0.2f)
+                lineTo(vx + w * 0.82f, vy + h * 0.85f)
+                lineTo(vx - w * 0.82f, vy + h * 0.85f)
+                lineTo(vx - w, vy - h * 0.2f)
+                close()
+            }
+        }
+        paint.style = Paint.Style.FILL
+        paint.color = fillColor
+        canvas.drawPath(shape, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = if (building.level >= 2) 2.2f * density else 1.8f * density
+        paint.color = android.graphics.Color.rgb(16, 24, 39)
+        canvas.drawPath(shape, paint)
+        if (building.level >= 2) {
+            paint.strokeWidth = 1f * density
+            paint.color = android.graphics.Color.rgb(255, 243, 196)
+            canvas.drawCircle(vx + 2.5f * density, vy - 2f * density, 1.8f * density, paint)
+        }
+    }
+
+    // Interactive build hints (only legal targets)
+    for (target in board.targets) {
+        if (target.kind == "road") {
+            val seg = edgePos[target.id] ?: continue
+            val (a, b) = seg
+            val mx = (a.first + b.first) / 2f
+            val my = (a.second + b.second) / 2f
+            paint.style = Paint.Style.STROKE
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeWidth = 4f * density
+            paint.color = android.graphics.Color.rgb(81, 224, 194)
+            canvas.drawLine(a.first, a.second, b.first, b.second, paint)
+            paint.style = Paint.Style.FILL
+            canvas.drawCircle(mx, my, 8.5f * density, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.8f * density
+            paint.color = android.graphics.Color.rgb(16, 24, 39)
+            canvas.drawCircle(mx, my, 8.5f * density, paint)
+            paint.style = Paint.Style.FILL
+            paint.textAlign = Paint.Align.CENTER
+            paint.isFakeBoldText = true
+            paint.textSize = 11f * density
+            canvas.drawText("+", mx, my + 3.8f * density, paint)
+        } else {
+            val pos = vertexPos[target.id] ?: continue
+            val (vx, vy) = pos
+            paint.style = Paint.Style.FILL
+            paint.color = android.graphics.Color.argb(230, 81, 224, 194)
+            canvas.drawCircle(vx, vy, 10f * density, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2.2f * density
+            paint.color = android.graphics.Color.WHITE
+            canvas.drawCircle(vx, vy, 10f * density, paint)
+            paint.style = Paint.Style.FILL
+            paint.color = android.graphics.Color.rgb(16, 24, 39)
+            paint.textAlign = Paint.Align.CENTER
+            paint.isFakeBoldText = true
+            paint.textSize = 11f * density
+            canvas.drawText(if (target.kind == "city") "★" else "+", vx, vy + 3.8f * density, paint)
+        }
+    }
+}
+
+private fun findSettlersTargetHit(
+    board: SceneNode.SettlersBoard,
+    width: Float,
+    height: Float,
+    density: Float,
+    tap: Offset,
+): SceneNode.SettlersTarget? {
+    if (board.targets.isEmpty() || board.hexes.isEmpty()) return null
+    val sqrt3 = kotlin.math.sqrt(3f)
+    val radius = minOf(width / (8.4f * sqrt3), height / 13.0f)
+    val hexW = sqrt3 * radius
+    val cx0 = width / 2f
+    val cy0 = height / 2f
+    val vertexPos = mutableMapOf<String, Pair<Float, Float>>()
+    val edgeMid = mutableMapOf<String, Pair<Float, Float>>()
+    for (hex in board.hexes) {
+        val cx = cx0 + hexW * (hex.q + hex.r * 0.5f)
+        val cy = cy0 + 1.5f * radius * hex.r
+        val corners = Array(6) { i ->
+            val a = Math.toRadians(30.0 + 60.0 * i)
+            Pair(cx + radius * kotlin.math.cos(a).toFloat(), cy + radius * kotlin.math.sin(a).toFloat())
+        }
+        for (i in 0 until minOf(6, hex.vertices.size)) vertexPos[hex.vertices[i]] = corners[i]
+        for (i in 0 until minOf(6, hex.edges.size)) {
+            val a = corners[i]
+            val b = corners[(i + 1) % 6]
+            edgeMid[hex.edges[i]] = Pair((a.first + b.first) / 2f, (a.second + b.second) / 2f)
+        }
+    }
+    var best: SceneNode.SettlersTarget? = null
+    var bestDist = 26f * density
+    for (t in board.targets) {
+        val pos = if (t.kind == "road") edgeMid[t.id] else vertexPos[t.id]
+        if (pos == null) continue
+        val d = kotlin.math.hypot(pos.first - tap.x, pos.second - tap.y)
+        if (d < bestDist) {
+            bestDist = d
+            best = t
+        }
+    }
+    return best
+}

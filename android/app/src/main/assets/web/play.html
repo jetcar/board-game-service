@@ -17,6 +17,7 @@
       --ok: #4ade80;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    [hidden] { display: none !important; }
     body {
       margin: 0;
       min-height: 100dvh;
@@ -441,6 +442,265 @@
           if (node.action) {
             canvas.style.cursor = "pointer";
             canvas.addEventListener("click", () => dispatchAction(node.action, node.payload));
+          }
+          return canvas;
+        }
+        case "settlers-board": {
+          const w = Number(node.width || 360);
+          const h = Number(node.height || 320);
+          const dpr = 2;
+          const canvas = document.createElement("canvas");
+          canvas.width = w * dpr;
+          canvas.height = h * dpr;
+          canvas.style.width = `${w}px`;
+          canvas.style.height = `${h}px`;
+          canvas.style.display = "block";
+          canvas.style.cursor = (node.targets && node.targets.length) ? "pointer" : "default";
+
+          const hitTargets = [];
+          const drawBoard = () => {
+            const c = canvas.getContext("2d");
+            const CW = canvas.width, CH = canvas.height;
+            c.clearRect(0, 0, CW, CH);
+            const hexes = node.hexes || [];
+            if (!hexes.length) return;
+
+            const sqrt3 = Math.sqrt(3);
+            const R = Math.min(CW / (8.4 * sqrt3), CH / 13.0);
+            const hexW = sqrt3 * R;
+            const cx0 = CW / 2, cy0 = CH / 2;
+
+            const seaImg = getImageObj("seaFrame");
+            if (seaImg && seaImg.complete && seaImg.naturalWidth > 0) {
+              c.drawImage(seaImg, 0, 0, CW, CH);
+            } else {
+              const outerR = R * 6.35;
+              c.beginPath();
+              for (let i = 0; i < 6; i++) {
+                const a = (60 * i) * Math.PI / 180;
+                const ox = cx0 + outerR * Math.cos(a), oy = cy0 + outerR * Math.sin(a);
+                if (i === 0) c.moveTo(ox, oy); else c.lineTo(ox, oy);
+              }
+              c.closePath();
+              c.fillStyle = "#3698b8";
+              c.fill();
+              c.lineWidth = 5 * dpr;
+              c.strokeStyle = "#dfc08e";
+              c.stroke();
+            }
+
+            const seaDirs = [[0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1], [1, 0]];
+            const seaCenters = new Map();
+            for (let r = -3; r <= 3; r++) {
+              for (let q = -3; q <= 3; q++) {
+                if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) !== 3) continue;
+                seaCenters.set(`${q},${r}`, [cx0 + hexW * (q + r * 0.5), cy0 + 1.5 * R * r]);
+              }
+            }
+
+            const vertexPos = new Map();
+            const edgePos = new Map();
+            const edgeSea = new Map();
+            const atlasImg = getImageObj(node.asset || "atlas");
+            const CELL = { wood: [0, 0], grain: [1, 0], wool: [2, 0], brick: [0, 1], ore: [1, 1], desert: [2, 1] };
+            const FALLBACK = { wood: "#2e6c3b", grain: "#d4ad3e", wool: "#7ab34d", brick: "#b85c38", ore: "#707a86", desert: "#d6b472" };
+
+            for (const hex of hexes) {
+              const cx = cx0 + hexW * (hex.q + hex.r * 0.5);
+              const cy = cy0 + 1.5 * R * hex.r;
+              const corners = Array.from({ length: 6 }, (_, i) => {
+                const a = (30 + 60 * i) * Math.PI / 180;
+                return [cx + R * Math.cos(a), cy + R * Math.sin(a)];
+              });
+              (hex.vertices || []).forEach((v, i) => vertexPos.set(v, corners[i]));
+              (hex.edges || []).forEach((e, i) => {
+                edgePos.set(e, [corners[i], corners[(i + 1) % 6]]);
+                const [dq, dr] = seaDirs[i];
+                const sc = seaCenters.get(`${hex.q + dq},${hex.r + dr}`);
+                if (sc) edgeSea.set(e, sc);
+              });
+
+              c.save();
+              c.beginPath();
+              corners.forEach(([x, y], i) => (i === 0 ? c.moveTo(x, y) : c.lineTo(x, y)));
+              c.closePath();
+              c.clip();
+              if (atlasImg && atlasImg.complete && atlasImg.naturalWidth > 0) {
+                const [col, row] = CELL[hex.terrain] || [2, 1];
+                const sw = atlasImg.naturalWidth / 3, sh = atlasImg.naturalHeight / 2;
+                const dw = hexW / 0.96, dh = (2 * R) / 0.74;
+                c.drawImage(atlasImg, col * sw, row * sh, sw, sh, cx - dw / 2, cy - dh / 2, dw, dh);
+              } else {
+                c.fillStyle = FALLBACK[hex.terrain] || "#d6b472";
+                c.fill();
+              }
+              c.restore();
+
+              c.beginPath();
+              corners.forEach(([x, y], i) => (i === 0 ? c.moveTo(x, y) : c.lineTo(x, y)));
+              c.closePath();
+              c.lineWidth = 1.4 * dpr;
+              c.strokeStyle = "#5a4632";
+              c.stroke();
+
+              if (hex.label) {
+                c.beginPath();
+                c.arc(cx, cy - R * 0.55, R * 0.15, 0, Math.PI * 2);
+                c.fillStyle = "rgba(16,24,39,0.78)";
+                c.fill();
+                c.fillStyle = "#f5f2ea";
+                c.font = `bold ${R * 0.19}px sans-serif`;
+                c.textAlign = "center";
+                c.textBaseline = "middle";
+                c.fillText(hex.label, cx, cy - R * 0.54);
+              }
+              if (hex.number > 0) {
+                const cyC = cy + R * 0.05;
+                c.beginPath();
+                c.arc(cx, cyC, R * 0.30, 0, Math.PI * 2);
+                c.fillStyle = "#f4e6cc";
+                c.fill();
+                c.lineWidth = 1.5 * dpr;
+                c.strokeStyle = "#5a4632";
+                c.stroke();
+                const hot = hex.number === 6 || hex.number === 8;
+                c.fillStyle = hot ? "#c9332b" : "#231a12";
+                c.font = `bold ${R * 0.29}px sans-serif`;
+                c.textAlign = "center";
+                c.textBaseline = "middle";
+                c.fillText(String(hex.number), cx, cyC - R * 0.02);
+                const dots = 6 - Math.abs(7 - hex.number);
+                const sp = R * 0.082, sx = cx - ((dots - 1) * sp) / 2;
+                for (let d = 0; d < dots; d++) {
+                  c.beginPath();
+                  c.arc(sx + d * sp, cyC + R * 0.16, R * 0.026, 0, Math.PI * 2);
+                  c.fill();
+                }
+              }
+            }
+
+            const PORT_COLOR = { wood: "#2e7d44", brick: "#bf5a36", grain: "#d6a82e", wool: "#7ab848", ore: "#708090" };
+            const PORT_TAG = { wood: "ЛЕС", brick: "ГЛН", grain: "ЗРН", wool: "ОВЦ", ore: "РУД" };
+            for (const port of node.ports || []) {
+              const seg = edgePos.get(port.edge);
+              if (!seg) continue;
+              const [a, b] = seg;
+              const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+              const sc = edgeSea.get(port.edge);
+              const sx = sc ? sc[0] : mx + (mx - cx0) * 0.35;
+              const sy = sc ? sc[1] : my + (my - cy0) * 0.35;
+              const dx = sx - mx, dy = sy - my, len = Math.hypot(dx, dy) || 1;
+              const nx = -dy / len, ny = dx / len;
+              const pierX = mx + dx * 0.38, pierY = my + dy * 0.38;
+              const px = mx + dx * 0.44 - nx * R * 0.22, py = my + dy * 0.44 - ny * R * 0.22;
+              c.lineCap = "round";
+              c.strokeStyle = "#6e4726"; c.lineWidth = 4 * dpr;
+              c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(pierX, pierY); c.moveTo(b[0], b[1]); c.lineTo(pierX, pierY); c.stroke();
+              c.strokeStyle = "#c8965e"; c.lineWidth = 2 * dpr;
+              c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(pierX, pierY); c.moveTo(b[0], b[1]); c.lineTo(pierX, pierY); c.stroke();
+              c.beginPath(); c.arc(px, py, R * 0.23, 0, Math.PI * 2);
+              c.fillStyle = port.resource ? (PORT_COLOR[port.resource] || "#f4e6cc") : "#f4e6cc";
+              c.fill();
+              c.lineWidth = 1.5 * dpr; c.strokeStyle = "#f5f2ea"; c.stroke();
+              c.fillStyle = !port.resource || port.resource === "grain" ? "#1c1610" : "#ffffff";
+              c.textAlign = "center"; c.textBaseline = "middle";
+              c.font = `bold ${R * 0.17}px sans-serif`;
+              c.fillText(`${port.rate}:1`, px, py - R * 0.05);
+              c.font = `bold ${R * 0.125}px sans-serif`;
+              c.fillText(port.resource ? (PORT_TAG[port.resource] || "?") : "?", px, py + R * 0.09);
+            }
+
+            for (const road of node.roads || []) {
+              const seg = edgePos.get(road.edge);
+              if (!seg) continue;
+              const [a, b] = seg;
+              const x1 = a[0] + (b[0] - a[0]) * 0.14, y1 = a[1] + (b[1] - a[1]) * 0.14;
+              const x2 = b[0] + (a[0] - b[0]) * 0.14, y2 = b[1] + (a[1] - b[1]) * 0.14;
+              c.lineCap = "round";
+              c.strokeStyle = "#101827"; c.lineWidth = 8.5 * dpr;
+              c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+              c.strokeStyle = road.color || "#fff"; c.lineWidth = 5 * dpr;
+              c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+            }
+
+            for (const b of node.buildings || []) {
+              const pos = vertexPos.get(b.vertex);
+              if (!pos) continue;
+              const [vx, vy] = pos;
+              c.fillStyle = b.color || "#fff";
+              c.strokeStyle = "#101827";
+              c.lineWidth = (b.level >= 2 ? 2.2 : 1.8) * dpr;
+              c.beginPath();
+              if (b.level >= 2) {
+                const bw = 11 * dpr, bh = 10 * dpr;
+                c.moveTo(vx - bw, vy + bh * 0.8); c.lineTo(vx - bw, vy - bh * 0.2);
+                c.lineTo(vx - bw * 0.2, vy - bh * 0.2); c.lineTo(vx - bw * 0.2, vy - bh * 0.7);
+                c.lineTo(vx + bw * 0.4, vy - bh * 1.15); c.lineTo(vx + bw, vy - bh * 0.7);
+                c.lineTo(vx + bw, vy + bh * 0.8);
+              } else {
+                const bw = 7.5 * dpr, bh = 7.5 * dpr;
+                c.moveTo(vx, vy - bh * 1.05); c.lineTo(vx + bw, vy - bh * 0.2);
+                c.lineTo(vx + bw * 0.82, vy + bh * 0.85); c.lineTo(vx - bw * 0.82, vy + bh * 0.85);
+                c.lineTo(vx - bw, vy - bh * 0.2);
+              }
+              c.closePath(); c.fill(); c.stroke();
+            }
+
+            // Highlighted interactive build hints (only legal targets)
+            hitTargets.length = 0;
+            for (const t of node.targets || []) {
+              if (t.kind === "road") {
+                const seg = edgePos.get(t.id);
+                if (!seg) continue;
+                const [a, b] = seg;
+                const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+                c.save();
+                c.setLineDash([4 * dpr, 3 * dpr]);
+                c.strokeStyle = "#51e0c2";
+                c.lineWidth = 4 * dpr;
+                c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
+                c.restore();
+                c.beginPath(); c.arc(mx, my, 8.5 * dpr, 0, Math.PI * 2);
+                c.fillStyle = "#51e0c2"; c.fill();
+                c.lineWidth = 2 * dpr; c.strokeStyle = "#101827"; c.stroke();
+                c.fillStyle = "#101827"; c.font = `bold ${11 * dpr}px sans-serif`;
+                c.textAlign = "center"; c.textBaseline = "middle";
+                c.fillText("+", mx, my + 0.5 * dpr);
+                hitTargets.push({ x: mx, y: my, t });
+              } else {
+                const pos = vertexPos.get(t.id);
+                if (!pos) continue;
+                const [vx, vy] = pos;
+                c.beginPath(); c.arc(vx, vy, 10.5 * dpr, 0, Math.PI * 2);
+                c.fillStyle = "rgba(81, 224, 194, 0.88)"; c.fill();
+                c.lineWidth = 2.5 * dpr; c.strokeStyle = "#ffffff"; c.stroke();
+                c.fillStyle = "#101827"; c.font = `bold ${11 * dpr}px sans-serif`;
+                c.textAlign = "center"; c.textBaseline = "middle";
+                c.fillText(t.kind === "city" ? "★" : "+", vx, vy + 0.5 * dpr);
+                hitTargets.push({ x: vx, y: vy, t });
+              }
+            }
+          };
+
+          drawBoard();
+          for (const key of [node.asset || "atlas", "seaFrame"]) {
+            const img = getImageObj(key);
+            if (img && (!img.complete || img.naturalWidth === 0)) {
+              img.addEventListener("load", drawBoard, { once: true });
+            }
+          }
+          if (node.targets && node.targets.length) {
+            canvas.addEventListener("click", (ev) => {
+              const rect = canvas.getBoundingClientRect();
+              const x = ((ev.clientX - rect.left) / rect.width) * canvas.width;
+              const y = ((ev.clientY - rect.top) / rect.height) * canvas.height;
+              let best = null, bestDist = 26 * dpr;
+              for (const item of hitTargets) {
+                const d = Math.hypot(item.x - x, item.y - y);
+                if (d < bestDist) { bestDist = d; best = item.t; }
+              }
+              if (best) dispatchAction(best.action, best.payload);
+            });
           }
           return canvas;
         }

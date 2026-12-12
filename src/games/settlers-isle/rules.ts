@@ -5,7 +5,8 @@ export type Building = { owner: string; level: 1 | 2 };
 export type Hex = { id: string; q: number; r: number; terrain: Resource | "desert"; number: number; vertices: string[]; edges: string[] };
 export type Vertex = { id: string; x: number; y: number; hexes: string[]; edges: string[]; neighbors: string[] };
 export type Edge = { id: string; ends: [string, string] };
-export type Board = { hexes: Hex[]; vertices: Record<string, Vertex>; edges: Record<string, Edge> };
+export type Port = { id: string; edge: string; vertices: [string, string]; rate: 2 | 3; resource: Resource | null };
+export type Board = { hexes: Hex[]; vertices: Record<string, Vertex>; edges: Record<string, Edge>; ports: Port[] };
 export type Build = "road" | "settlement" | "city";
 export type State = {
   board: Board; order: string[]; names: Record<string, string>; stock: Record<string, Stock>;
@@ -49,7 +50,36 @@ export function createBoard(): Board {
     }
     hexes.push(hex);
   }
-  return { hexes, vertices, edges };
+  const coastEdges = Object.values(edges)
+    .filter(e => hexes.filter(h => h.edges.includes(e.id)).length === 1)
+    .sort((a, b) => {
+      const angle = (e: Edge) => {
+        const va = vertices[e.ends[0]], vb = vertices[e.ends[1]];
+        return Math.atan2((va.y + vb.y) / 2, ((va.x + vb.x) / 2) * Math.sqrt(3) / 2);
+      };
+      return angle(a) - angle(b);
+    });
+  const portSpecs: { rate: 2 | 3; resource: Resource | null }[] = [
+    { rate: 3, resource: null }, { rate: 2, resource: "grain" }, { rate: 2, resource: "ore" },
+    { rate: 3, resource: null }, { rate: 2, resource: "wool" }, { rate: 3, resource: null },
+    { rate: 2, resource: "brick" }, { rate: 2, resource: "wood" }, { rate: 3, resource: null },
+  ];
+  const portIndices = [0, 3, 6, 10, 13, 16, 20, 23, 26];
+  const ports: Port[] = portIndices.map((idx, i) => {
+    const edge = coastEdges[idx];
+    return { id: `P${i + 1}`, edge: edge.id, vertices: edge.ends, ...portSpecs[i] };
+  });
+  return { hexes, vertices, edges, ports };
+}
+
+export function tradeRate(s: State, pid: string, resource: Resource): number {
+  let best = 4;
+  for (const port of s.board.ports) {
+    if (!port.vertices.some(v => s.buildings[v]?.owner === pid)) continue;
+    if (port.rate === 3) best = Math.min(best, 3);
+    if (port.rate === 2 && port.resource === resource) best = Math.min(best, 2);
+  }
+  return best;
 }
 
 export function points(s: State, pid: string): number {

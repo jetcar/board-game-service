@@ -16,7 +16,10 @@ const make = (count = 3, seed = 1) => {
 };
 const dispatch = (runtime: GameRuntime<State>, pid: string, type: string, payload?: unknown) => runtime.dispatch({ playerId: pid, type, payload });
 const wealthy = (s: State, pid: string) => { for (const r of RESOURCES) s.stock[pid][r] = 100; };
-function descendants(node: SceneNode): SceneNode[] { return [node, ...("children" in node ? node.children?.flatMap(descendants) ?? [] : [])]; }
+function descendants(node: SceneNode): SceneNode[] {
+  const kids = "children" in node ? node.children ?? [] : "child" in node ? [node.child] : [];
+  return [node, ...kids.flatMap(descendants)];
+}
 
 for (const count of [3, 4]) {
   const { s, ids } = make(count);
@@ -127,10 +130,43 @@ const snapshot = runtime.snapshot();
 assert.ok(JSON.stringify(snapshot.players?.[one]).includes("84721"));
 assert.ok(!JSON.stringify(snapshot.public).includes("84721"));
 assert.ok(!JSON.stringify(snapshot.players?.[two]).includes("84721"));
-const pictures = descendants(snapshot.public).filter((n): n is Extract<SceneNode, { kind: "image" }> => n.kind === "image");
-assert.equal(pictures.length, 19);
-assert.ok(pictures.every(n => n.crop?.width === 1 / 3 && n.crop.height === .5));
+const boards = descendants(snapshot.public).filter((n): n is Extract<SceneNode, { kind: "settlers-board" }> => n.kind === "settlers-board");
+assert.equal(boards.length, 1);
+assert.equal(boards[0].hexes.length, 19);
+assert.equal(boards[0].ports?.length, 9);
+assert.equal(boards[0].buildings.length, Object.keys(s.buildings).length);
+assert.equal(boards[0].roads.length, Object.keys(s.roads).length);
+assert.equal(boards[0].asset, "atlas");
+
+const port2 = s.board.ports.find(p => p.rate === 2 && p.resource)!;
+const portRes = port2.resource!;
+const portOwner = two;
+s.buildings[port2.vertices[0]] = { owner: portOwner, level: 1 };
+s.stock[one].wood = 0;
+dispatch(runtime, one, "end");
+dispatch(runtime, portOwner, "roll");
+if (s.phase === "harvest") dispatch(runtime, portOwner, "harvest", "wool");
+s.stock[portOwner][portRes] = 2;
+const beforePortTrade = s.stock[portOwner].ore;
+dispatch(runtime, portOwner, "trade-from", portRes);
+dispatch(runtime, portOwner, "trade", "ore");
+assert.equal(s.stock[portOwner][portRes], 0, "2:1 port trades 2 matching resources");
+assert.equal(s.stock[portOwner].ore, beforePortTrade + 1);
+dispatch(runtime, portOwner, "end");
+dispatch(runtime, ids[2], "roll");
+if (s.phase === "harvest") dispatch(runtime, ids[2], "harvest", "wood");
+dispatch(runtime, ids[2], "end");
+dispatch(runtime, one, "roll");
+if (s.phase === "harvest") dispatch(runtime, one, "harvest", "wood");
+dispatch(runtime, one, "menu", "road");
+assert.equal(s.menu, "road");
+const phoneBoards = descendants(runtime.snapshot().players![one]!).filter((n): n is Extract<SceneNode, { kind: "settlers-board" }> => n.kind === "settlers-board");
+assert.equal(phoneBoards.length, 1, "phone renders the island board when picking a road spot");
+assert.deepEqual(phoneBoards[0].targets?.map(t => t.id), legalTargets(s, one, "road"), "phone board highlights exact legal road targets");
+dispatch(runtime, one, "menu-close");
+assert.equal(s.menu, null);
 assert.ok(globals.__gameAssets.atlas.startsWith("data:image/png;base64,"));
+assert.ok(globals.__gameAssets.seaFrame.startsWith("data:image/png;base64,"));
 dispatch(runtime, one, "end");
 assert.equal(s.order[s.turn % s.order.length], two);
 assert.equal(s.phase, "roll");

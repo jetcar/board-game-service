@@ -68,9 +68,20 @@ private fun buildUniversalJoinUrl(catalogUrl: String, tvIp: String, wsPort: Int,
     val cleanCatalog = catalogUrl.trim().trimEnd('/')
     val useCatalogWeb = cleanCatalog.startsWith("http://", ignoreCase = true) || cleanCatalog.startsWith("https://", ignoreCase = true)
     val isLocalEmulatorCatalog = cleanCatalog.contains("10.0.2.2") || cleanCatalog.contains("127.0.0.1") || cleanCatalog.contains("localhost")
-    val base = if (useCatalogWeb && !isLocalEmulatorCatalog) "$cleanCatalog/play" else "http://$tvIp:$webPort/play"
-    val params = mutableListOf("room=${enc(roomCode)}", "host=${enc(tvIp)}", "port=$wsPort")
+    val relayWebBase = relayUri?.trim()?.takeIf { it.isNotEmpty() }
+        ?.replaceFirst(Regex("^wss://", RegexOption.IGNORE_CASE), "https://")
+        ?.replaceFirst(Regex("^ws://", RegexOption.IGNORE_CASE), "http://")
+        ?.replace(Regex("/relay/?$", RegexOption.IGNORE_CASE), "")
+        ?.trimEnd('/')
+    val base = when {
+        !relayWebBase.isNullOrBlank() -> "$relayWebBase/play"
+        useCatalogWeb && !isLocalEmulatorCatalog -> "$cleanCatalog/play"
+        else -> "http://$tvIp:$webPort/play"
+    }
+    val params = mutableListOf("room=${enc(roomCode)}")
     if (!relayUri.isNullOrBlank()) params += "relay=${enc(relayUri)}"
+    params += "host=${enc(tvIp)}"
+    params += "port=$wsPort"
     return "$base?${params.joinToString("&")}"
 }
 

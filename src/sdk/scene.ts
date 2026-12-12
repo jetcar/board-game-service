@@ -34,6 +34,21 @@ export function meeple(color: string, opts: { role?: "builder" | "robber" | "far
   return { kind: "meeple", color, ...opts };
 }
 
+export function settlersBoard(
+  asset: string,
+  hexes: Extract<SceneNode, { kind: "settlers-board" }>["hexes"],
+  buildings: Extract<SceneNode, { kind: "settlers-board" }>["buildings"],
+  roads: Extract<SceneNode, { kind: "settlers-board" }>["roads"],
+  ports: NonNullable<Extract<SceneNode, { kind: "settlers-board" }>["ports"]> = [],
+  opts: {
+    targets?: NonNullable<Extract<SceneNode, { kind: "settlers-board" }>["targets"]>;
+    width?: number;
+    height?: number;
+  } = {},
+): SceneNode {
+  return { kind: "settlers-board", asset, hexes, buildings, roads, ports, ...opts };
+}
+
 export function text(
   text: string,
   opts: { size?: TextSize; color?: string; weight?: "normal" | "bold"; key?: string } = {},

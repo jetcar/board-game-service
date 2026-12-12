@@ -91,6 +91,31 @@ sealed class SceneNode {
     data class TrainBandit(val color: String, val level: String)
     data class TrainLoot(val kind: String, val level: String, val count: Int)
 
+    data class SettlersBoard(
+        val asset: String,
+        val hexes: List<SettlersHex>,
+        val buildings: List<SettlersBuilding>,
+        val roads: List<SettlersRoad>,
+        val ports: List<SettlersPort> = emptyList(),
+        val targets: List<SettlersTarget> = emptyList(),
+        val width: Float = 640f,
+        val height: Float = 570f,
+    ) : SceneNode()
+    data class SettlersHex(
+        val id: String,
+        val label: String,
+        val q: Int,
+        val r: Int,
+        val terrain: String,
+        val number: Int,
+        val vertices: List<String>,
+        val edges: List<String>,
+    )
+    data class SettlersBuilding(val vertex: String, val color: String, val level: Int)
+    data class SettlersRoad(val edge: String, val color: String)
+    data class SettlersPort(val edge: String, val rate: Int, val resource: String?)
+    data class SettlersTarget(val kind: String, val id: String, val action: String, val payload: Any? = null)
+
     data class Meeple(val color: String, val role: String = "builder", val offsetX: Float = 0f, val offsetY: Float = 0f) : SceneNode()
 
     data class Text(

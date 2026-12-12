@@ -50,6 +50,61 @@ object SceneJson {
                 SceneNode.TrainCar(car.optString("kind", "wagon"), car.optString("label"), car.optBoolean("marshal"), bandits, loot)
             }
         } ?: emptyList())
+        "settlers-board" -> SceneNode.SettlersBoard(
+            asset = o.optString("asset", "atlas"),
+            hexes = o.optJSONArray("hexes")?.let { arr ->
+                (0 until arr.length()).map { i ->
+                    val h = arr.getJSONObject(i)
+                    val verts = h.optJSONArray("vertices")?.let { v -> (0 until v.length()).map { j -> v.optString(j) } } ?: emptyList()
+                    val edges = h.optJSONArray("edges")?.let { e -> (0 until e.length()).map { j -> e.optString(j) } } ?: emptyList()
+                    SceneNode.SettlersHex(
+                        id = h.optString("id"),
+                        label = h.optString("label"),
+                        q = h.optInt("q"),
+                        r = h.optInt("r"),
+                        terrain = h.optString("terrain", "desert"),
+                        number = h.optInt("number", 0),
+                        vertices = verts,
+                        edges = edges,
+                    )
+                }
+            } ?: emptyList(),
+            buildings = o.optJSONArray("buildings")?.let { arr ->
+                (0 until arr.length()).map { i ->
+                    val b = arr.getJSONObject(i)
+                    SceneNode.SettlersBuilding(b.optString("vertex"), b.optString("color", "#FFFFFF"), b.optInt("level", 1))
+                }
+            } ?: emptyList(),
+            roads = o.optJSONArray("roads")?.let { arr ->
+                (0 until arr.length()).map { i ->
+                    val r = arr.getJSONObject(i)
+                    SceneNode.SettlersRoad(r.optString("edge"), r.optString("color", "#FFFFFF"))
+                }
+            } ?: emptyList(),
+            ports = o.optJSONArray("ports")?.let { arr ->
+                (0 until arr.length()).map { i ->
+                    val p = arr.getJSONObject(i)
+                    SceneNode.SettlersPort(
+                        edge = p.optString("edge"),
+                        rate = p.optInt("rate", 3),
+                        resource = p.optString("resource").takeIf { it.isNotEmpty() && it != "null" },
+                    )
+                }
+            } ?: emptyList(),
+            targets = o.optJSONArray("targets")?.let { arr ->
+                (0 until arr.length()).map { i ->
+                    val t = arr.getJSONObject(i)
+                    SceneNode.SettlersTarget(
+                        kind = t.optString("kind", "road"),
+                        id = t.optString("id"),
+                        action = t.optString("action", "build"),
+                        payload = t.opt("payload").takeUnless { it === JSONObject.NULL },
+                    )
+                }
+            } ?: emptyList(),
+            width = optFloat(o, "width") ?: 640f,
+            height = optFloat(o, "height") ?: 570f,
+        )
         "meeple" -> SceneNode.Meeple(color = o.optString("color", "#FFFFFF"), role = o.optString("role", "builder"), offsetX = optFloat(o, "offsetX") ?: 0f, offsetY = optFloat(o, "offsetY") ?: 0f)
         "text" -> SceneNode.Text(
             text = o.optString("text"),
