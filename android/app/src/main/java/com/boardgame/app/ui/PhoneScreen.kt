@@ -78,10 +78,6 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val preferences = remember(context) { context.getSharedPreferences("player-profile", Context.MODE_PRIVATE) }
-    val clientToken = remember(preferences) {
-        preferences.getString("client-token", null)
-            ?: UUID.randomUUID().toString().also { preferences.edit().putString("client-token", it).apply() }
-    }
     var stage by remember { mutableStateOf("join") }
     var name by remember(preferences) { mutableStateOf(preferences.getString("name", "") ?: "") }
     var host by remember(preferences) { mutableStateOf(preferences.getString("last-host", "") ?: "") }
@@ -127,7 +123,6 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
             relayUri = relayAddress,
             roomCode = cleanRoom,
             name = name.trim().ifBlank { "Игрок" },
-            clientToken = clientToken,
             onScene = { scene -> mainHandler.post { if (attempt == connectionAttempt) { sceneJson = scene.toString(); error = null; stage = "playing" } } },
             onAssets = { assets -> mainHandler.post { if (attempt == connectionAttempt) assetJson = assets.keys().asSequence().associateWith { assets.optString(it) } } },
             onError = { e -> mainHandler.post { if (attempt == connectionAttempt) { error = e; stage = "join" } } },

@@ -23,8 +23,8 @@ class TvServer(
     private data class PhonePeer(val id: String, val direct: WebSocket? = null)
     private val phones = mutableMapOf<String, PhonePeer>()
     private val playerByPeer = mutableMapOf<String, String>()
-    private val pidByToken = mutableMapOf<String, String>()
-    private val tokenByPid = mutableMapOf<String, String>()
+    private val pidByName = mutableMapOf<String, String>()
+    private val nameByPid = mutableMapOf<String, String>()
     private val lastPhoneScenes = mutableMapOf<String, String>()
     @Volatile private var phoneCount = 0
     val connectedPhoneCount: Int get() = phoneCount
@@ -45,7 +45,7 @@ class TvServer(
             }
             override fun onError(conn: WebSocket?, ex: Exception) { Log.e("BoardGame", "Direct WS error", ex) }
             override fun onStart() {}
-        }
+        }.apply { isReuseAddr = true }
         server?.start()
         stopped = false
         connectRelay()
@@ -116,19 +116,25 @@ class TvServer(
 
     private fun handleHello(peer: PhonePeer, msg: JSONObject) {
         if (playerByPeer.containsKey(peer.id)) return
-        val name = msg.optString("name", "Игрок")
-        val token = msg.optString("token").trim().takeIf { it.isNotEmpty() }
-        val existingPid = token?.let { pidByToken[it] }
+        val name = msg.optString("name", "").trim()
+        if (name.isEmpty()) {
+            sendTo(peer, JSONObject().put("type", "error").put("message", "Введите имя игрока."))
+            return
+        }
+        val key = name.lowercase()
+        val existingPid = pidByName[key]
+        if (existingPid != null && phones.containsKey(existingPid)) {
+            sendTo(peer, JSONObject().put("type", "error").put("message", "Имя «$name» уже занято."))
+            return
+        }
         val pid = if (existingPid != null) {
             Log.i("BoardGame", "player rejoined: $name -> $existingPid")
             existingPid
         } else {
             val created = engine.addPlayer(name)
             Log.i("BoardGame", "player joined: $name -> $created")
-            if (token != null) {
-                pidByToken[token] = created
-                tokenByPid[created] = token
-            }
+            pidByName[key] = created
+            nameByPid[created] = key
             created
         }
         phones[pid] = peer
@@ -148,7 +154,7 @@ class TvServer(
         phoneCount = phones.size
         val inLobby = runCatching { engine.snapshot().optBoolean("lobby", false) }.getOrDefault(false)
         if (inLobby) {
-            tokenByPid.remove(pid)?.let { pidByToken.remove(it) }
+            nameByPid.remove(pid)?.let { pidByName.remove(it) }
             engine.removePlayer(pid)
         } else {
             Log.i("BoardGame", "player disconnected mid-game (kept slot for rejoin): $pid")

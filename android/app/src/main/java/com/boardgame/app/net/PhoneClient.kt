@@ -14,7 +14,6 @@ class PhoneClient(
     private val relayUri: String?,
     private val roomCode: String,
     private val name: String,
-    private val clientToken: String,
     private val onScene: (JSONObject) -> Unit,
     private val onAssets: (JSONObject) -> Unit,
     private val onError: (String) -> Unit,
@@ -161,7 +160,6 @@ class PhoneClient(
             .put("role", "phone")
             .put("room", roomCode)
             .put("name", name)
-            .put("token", clientToken)
             .toString()
         sendApp(hello)
     }

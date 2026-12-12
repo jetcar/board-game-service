@@ -474,21 +474,12 @@
       connectedToRoom = false;
     }
 
-    function getClientToken() {
-      let t = localStorage.getItem("bg-client-token");
-      if (!t) {
-        t = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
-        localStorage.setItem("bg-client-token", t);
-      }
-      return t;
-    }
-
     function connect(useRelay) {
       closeSocket();
-      const name = nameInput.value.trim() || "Игрок";
+      const name = nameInput.value.trim();
       const room = roomInput.value.trim().toUpperCase();
       const directHost = hostInput.value.trim();
-      const token = getClientToken();
+      if (!name) { showError("Введите имя игрока."); return; }
       if (!room) { showError("Введите код комнаты с телевизора."); return; }
       localStorage.setItem("bg-player-name", name);
       sessionStorage.setItem("bg-active-room", JSON.stringify({ room, directHost }));
@@ -516,7 +507,7 @@
         if (useRelay) {
           socket.send(JSON.stringify({ type: "relay-join", role: "phone", room }));
         } else {
-          socket.send(JSON.stringify({ type: "hello", role: "phone", room, name, token }));
+          socket.send(JSON.stringify({ type: "hello", role: "phone", room, name }));
         }
       });
 
@@ -549,7 +540,7 @@
         try { env = JSON.parse(ev.data); } catch { return; }
         if (useRelay) {
           if (env.type === "relay-ready") {
-            sendRaw({ type: "hello", role: "phone", room, name, token });
+            sendRaw({ type: "hello", role: "phone", room, name });
             pingTimer = setInterval(() => {
               if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "relay-ping" }));
             }, 25000);
