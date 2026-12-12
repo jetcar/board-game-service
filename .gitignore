@@ -23,6 +23,10 @@ graphify-out/
 /*.xml
 /.*.py
 
+# Rust relay build artifacts
+relay-rs/target/
+relay-rs/Cargo.lock
+
 # Keystores
 *.jks
 *.keystore
