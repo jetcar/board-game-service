@@ -88,6 +88,8 @@ private fun buildUniversalJoinUrl(catalogUrl: String, tvIp: String, wsPort: Int,
 @Composable
 fun TvHostScreen(initialGameId: String? = null, onBack: () -> Unit = {}) {
     val context = LocalContext.current
+    var lang by remember { mutableStateOf(AppLang.load(context)) }
+    val t = { ru: String, en: String -> AppStrings.tr(lang, ru, en) }
     var games by remember { mutableStateOf<List<GameInfo>>(emptyList()) }
     var game by remember { mutableStateOf<GameInfo?>(null) }
     val preferences = remember(context) { context.getSharedPreferences("game-catalog", Context.MODE_PRIVATE) }
@@ -106,7 +108,7 @@ fun TvHostScreen(initialGameId: String? = null, onBack: () -> Unit = {}) {
         if (!isSyncing) {
             preferences.edit().putString("server-url", catalogUrl.trim()).apply()
             isSyncing = true
-            syncMessage = "Подключаемся к каталогу…"
+            syncMessage = t("Подключаемся к каталогу…", "Connecting to catalog…")
             scope.launch {
                 val result = runCatching {
                     withContext(Dispatchers.IO) { GameRepository.sync(catalogUrl, context.filesDir) }
@@ -114,10 +116,18 @@ fun TvHostScreen(initialGameId: String? = null, onBack: () -> Unit = {}) {
                 games = withContext(Dispatchers.IO) { GameCatalog.load(context.assets, context.filesDir) }
                 syncMessage = result.fold(
                     onSuccess = { sync ->
-                        val summary = "Скачано: ${sync.downloaded} · уже актуальны: ${sync.alreadyCurrent}"
+                        val summary = t(
+                            "Скачано: ${sync.downloaded} · уже актуальны: ${sync.alreadyCurrent}",
+                            "Downloaded: ${sync.downloaded} · up to date: ${sync.alreadyCurrent}",
+                        )
                         if (sync.errors.isEmpty()) summary else "$summary · ${sync.errors.first()}"
                     },
-                    onFailure = { "Каталог недоступен: ${it.message ?: "проверь адрес сервера"}. Сохранённые игры доступны офлайн." },
+                    onFailure = {
+                        t(
+                            "Каталог недоступен: ${it.message ?: "проверь адрес сервера"}. Сохранённые игры доступны офлайн.",
+                            "Catalog unavailable: ${it.message ?: "check server URL"}. Bundled games work offline.",
+                        )
+                    },
                 )
                 isSyncing = false
             }
@@ -128,12 +138,22 @@ fun TvHostScreen(initialGameId: String? = null, onBack: () -> Unit = {}) {
 
     val current = game
     if (current == null) {
-        val activeDescription = (focusedGame ?: games.firstOrNull())?.let { "${it.title} — ${it.description}" } ?: "Каталог игр для компании"
+        val activeDescription = (focusedGame ?: games.firstOrNull())?.let {
+            "${AppStrings.gameTitle(it.id, it.title, lang)} — ${AppStrings.gameDescription(it.id, it.description, lang)}"
+        } ?: t("Каталог игр для компании", "Board games for TV + phones")
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ScreenHeading("Выбери игру", activeDescription)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { ScreenHeading(t("Выбери игру", "Choose a game"), activeDescription) }
+                androidx.compose.material3.OutlinedButton(onClick = {
+                    lang = if (lang == AppLang.RU) AppLang.EN else AppLang.RU
+                    AppLang.save(context, lang)
+                }) {
+                    Text(if (lang == AppLang.RU) "🌐 RU → EN" else "🌐 EN → RU")
+                }
+            }
             val cols = 5
             games.chunked(cols).forEach { rowGames ->
                 Row(
@@ -144,8 +164,8 @@ fun TvHostScreen(initialGameId: String? = null, onBack: () -> Unit = {}) {
                         GameIconTile(
                             icon = g.icon,
                             iconAssetPath = g.iconAssetPath,
-                            title = g.title,
-                            players = "${g.minPlayers}–${g.maxPlayers} игр.",
+                            title = AppStrings.gameTitle(g.id, g.title, lang),
+                            players = "${g.minPlayers}–${g.maxPlayers} ${t("игр.", "pl.")}",
                             onFocused = { focusedGame = g },
                             onClick = { game = g },
                             modifier = Modifier.weight(1f),
@@ -158,16 +178,16 @@ fun TvHostScreen(initialGameId: String? = null, onBack: () -> Unit = {}) {
             }
             PanelCard {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("ОБЩИЙ КАТАЛОГ", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 2.sp)
+                    Text(t("ОБЩИЙ КАТАЛОГ", "GAME CATALOG"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, letterSpacing = 2.sp)
                     PrimaryAction(
-                        label = if (isSyncing) "Загружаем игры…" else "Обновить каталог",
+                        label = if (isSyncing) t("Загружаем игры…", "Syncing…") else t("Обновить каталог", "Sync catalog"),
                         onClick = refreshCatalog,
                     )
                     OutlinedTextField(
                         value = catalogUrl,
                         onValueChange = { catalogUrl = it },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Адрес сервера игр") },
+                        label = { Text(t("Адрес сервера игр", "Game server URL")) },
                         placeholder = { Text("http://192.168.1.10:8080") },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
@@ -196,12 +216,13 @@ fun TvHostScreen(initialGameId: String? = null, onBack: () -> Unit = {}) {
                 .replaceFirst(Regex("^https://", RegexOption.IGNORE_CASE), "wss://")
                 .trimEnd('/') + "/relay"
         }
-        HostSession(context, current, catalogUrl, relayUri, onBack = { game = null })
+        HostSession(context, current, catalogUrl, relayUri, lang, onBack = { game = null })
     }
 }
 
 @Composable
-private fun HostSession(context: Context, game: GameInfo, catalogUrl: String, relayUri: String?, onBack: () -> Unit) {
+private fun HostSession(context: Context, game: GameInfo, catalogUrl: String, relayUri: String?, lang: AppLang, onBack: () -> Unit) {
+    val t = { ru: String, en: String -> AppStrings.tr(lang, ru, en) }
     var roomCode by remember { mutableStateOf("") }
     var ip by remember { mutableStateOf("127.0.0.1") }
     var port by remember { mutableStateOf(0) }
@@ -230,6 +251,7 @@ private fun HostSession(context: Context, game: GameInfo, catalogUrl: String, re
             val engine = GameEngine(js)
             assetJson = engine.assets().let { a -> a.keys().asSequence().associateWith { a.optString(it) } }
             engine.start(System.currentTimeMillis())
+            runCatching { engine.dispatch("host", "language", lang.code) }
             val srv = TvServer(engine, PORT, relayUri)
             server = srv
             roomCode = srv.roomCode
@@ -287,14 +309,14 @@ private fun HostSession(context: Context, game: GameInfo, catalogUrl: String, re
                     Image(bitmap.asImageBitmap(), "QR-код подключения", Modifier.padding(8.dp).size(152.dp))
                 }
             }
-            Text("Сканируйте телефоном", style = MaterialTheme.typography.bodyMedium)
-            Text(if (inLobby == true) "QR виден до начала игры" else "MENU на пульте — QR", style = MaterialTheme.typography.bodySmall)
+            Text(t("Сканируйте телефоном", "Scan with your phone"), style = MaterialTheme.typography.bodyMedium)
+            Text(if (inLobby == true) t("QR виден до начала игры", "QR visible until start") else t("MENU на пульте — QR", "MENU on remote — QR"), style = MaterialTheme.typography.bodySmall)
         }
         Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
             when {
-                error != null -> Text("Ошибка: $error", color = MaterialTheme.colorScheme.error)
+                error != null -> Text("${t("Ошибка", "Error")}: $error", color = MaterialTheme.colorScheme.error)
                 parsedScene != null -> FittedScene(parsedScene, { action, payload -> server?.hostAction(action, payload) }, assetJson, Modifier.fillMaxSize())
-                else -> Text("Запуск игры…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else -> Text(t("Запуск игры…", "Starting game…"), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

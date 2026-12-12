@@ -23,6 +23,7 @@
   // src/games/card-battle/index.ts
   var SUITS = ["\u2660", "\u2665", "\u2666", "\u2663"];
   var RANKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+  var tr = (s, ru, en) => s.language === "en" ? en : ru;
   function rankLabel(rank) {
     if (rank === 14) return "A";
     if (rank === 13) return "K";
@@ -46,7 +47,7 @@
     minPlayers: 2,
     maxPlayers: 8,
     setup() {
-      return { round: 0, players: {}, order: [], phase: "playing", roundWinner: null };
+      return { round: 0, players: {}, order: [], phase: "playing", roundWinner: null, language: "ru" };
     },
     onJoin(ctx, player) {
       const s = ctx.state;
@@ -59,6 +60,11 @@
     },
     onAction(ctx, action) {
       const s = ctx.state;
+      if (action.type === "language" && (action.payload === "ru" || action.payload === "en")) {
+        s.language = action.payload;
+        return;
+      }
+      if (!ctx.playerIds.includes(action.playerId)) return;
       if (s.phase !== "playing") return;
       if (ctx.playerCount < 2) return;
       if (action.type !== "reveal") return;
@@ -100,9 +106,9 @@
   function renderPublic(ctx) {
     const s = ctx.state;
     const children = [
-      text("\u0411\u043E\u043B\u044C\u0448\u0435 \u043A\u0430\u0440\u0442\u0430", { size: "xl", weight: "bold" }),
+      text(tr(s, "\u0411\u043E\u043B\u044C\u0448\u0435 \u043A\u0430\u0440\u0442\u0430", "High Card"), { size: "xl", weight: "bold" }),
       text(
-        s.phase === "playing" ? `\u0420\u0430\u0443\u043D\u0434 ${s.round + 1} \u2014 \u0432\u0441\u043A\u0440\u044B\u0432\u0430\u0439\u0442\u0435 \u043A\u0430\u0440\u0442\u044B` : `\u0420\u0430\u0443\u043D\u0434 ${s.round + 1} \u2014 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442`,
+        s.phase === "playing" ? tr(s, `\u0420\u0430\u0443\u043D\u0434 ${s.round + 1} \u2014 \u0432\u0441\u043A\u0440\u044B\u0432\u0430\u0439\u0442\u0435 \u043A\u0430\u0440\u0442\u044B`, `Round ${s.round + 1} \u2014 reveal your cards`) : tr(s, `\u0420\u0430\u0443\u043D\u0434 ${s.round + 1} \u2014 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442`, `Round ${s.round + 1} \u2014 result`),
         { size: "l" }
       ),
       spacer(8)
@@ -114,41 +120,70 @@
       const trophy = s.phase === "revealed" && s.roundWinner === id ? " \u{1F3C6}" : "";
       children.push(
         row(
-          [text(playerName(ctx, id), { weight: "bold" }), text(shown + trophy, { size: "l" }), text(`\u043E\u0447\u043A\u0438: ${p.score}`)],
+          [
+            text(playerName(ctx, id), { weight: "bold" }),
+            text(shown + trophy, { size: "l" }),
+            text(tr(s, `\u043E\u0447\u043A\u0438: ${p.score}`, `score: ${p.score}`))
+          ],
           { gap: 20 }
         )
       );
     }
     if (s.phase === "playing") {
       children.push(spacer(12));
-      children.push(text("\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0412\u0441\u043A\u0440\u044B\u0442\u044C \u043A\u0430\u0440\u0442\u0443\xBB \u043D\u0430 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0435", { size: "s", color: "#8b98b8" }));
+      children.push(
+        text(tr(s, "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0412\u0441\u043A\u0440\u044B\u0442\u044C \u043A\u0430\u0440\u0442\u0443\xBB \u043D\u0430 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0435", 'Tap "Reveal card" on your phone'), {
+          size: "s",
+          color: "#8b98b8"
+        })
+      );
     }
-    return column(children, { gap: 12 });
+    return column(children, { gap: 12, key: `language:${s.language}` });
   }
   function renderPhone(ctx, id) {
     const s = ctx.state;
     const p = s.players[id];
     const children = [
+      row(
+        [
+          button("\u0420\u0443\u0441\u0441\u043A\u0438\u0439", "language", { payload: "ru", disabled: s.language === "ru" }),
+          button("English", "language", { payload: "en", disabled: s.language === "en" })
+        ],
+        { gap: 8 }
+      ),
       text(playerName(ctx, id), { size: "l", weight: "bold" }),
-      text(`\u041E\u0447\u043A\u0438: ${p.score}`)
+      text(tr(s, `\u041E\u0447\u043A\u0438: ${p.score}`, `Score: ${p.score}`))
     ];
     if (s.phase === "playing") {
       if (!p.revealed) {
-        children.push(text(`\u0422\u0432\u043E\u044F \u043A\u0430\u0440\u0442\u0430: ${p.card?.label ?? "?"}${p.card?.suit ?? ""}`, { size: "xl", weight: "bold" }));
-        children.push(button("\u0412\u0441\u043A\u0440\u044B\u0442\u044C \u043A\u0430\u0440\u0442\u0443", "reveal", { variant: "primary" }));
+        children.push(
+          text(
+            tr(
+              s,
+              `\u0422\u0432\u043E\u044F \u043A\u0430\u0440\u0442\u0430: ${p.card?.label ?? "?"}${p.card?.suit ?? ""}`,
+              `Your card: ${p.card?.label ?? "?"}${p.card?.suit ?? ""}`
+            ),
+            { size: "xl", weight: "bold" }
+          )
+        );
+        children.push(button(tr(s, "\u0412\u0441\u043A\u0440\u044B\u0442\u044C \u043A\u0430\u0440\u0442\u0443", "Reveal card"), "reveal", { variant: "primary" }));
       } else {
-        children.push(text("\u041A\u0430\u0440\u0442\u0430 \u043E\u0442\u043A\u0440\u044B\u0442\u0430. \u0416\u0434\u0451\u043C \u043E\u0441\u0442\u0430\u043B\u044C\u043D\u044B\u0445\u2026"));
+        children.push(text(tr(s, "\u041A\u0430\u0440\u0442\u0430 \u043E\u0442\u043A\u0440\u044B\u0442\u0430. \u0416\u0434\u0451\u043C \u043E\u0441\u0442\u0430\u043B\u044C\u043D\u044B\u0445\u2026", "Card revealed. Waiting for others\u2026")));
       }
     } else {
-      children.push(text(p.card ? `\u0422\u0432\u043E\u044F \u043A\u0430\u0440\u0442\u0430: ${p.card.label}${p.card.suit}` : "\u2014"));
       children.push(
         text(
-          s.roundWinner === id ? "\u0422\u044B \u0432\u044B\u0438\u0433\u0440\u0430\u043B \u0440\u0430\u0443\u043D\u0434! \u{1F3C6}" : s.roundWinner ? `\u0412\u044B\u0438\u0433\u0440\u0430\u043B: ${playerName(ctx, s.roundWinner)}` : "\u041D\u0438\u0447\u044C\u044F"
+          p.card ? tr(s, `\u0422\u0432\u043E\u044F \u043A\u0430\u0440\u0442\u0430: ${p.card.label}${p.card.suit}`, `Your card: ${p.card.label}${p.card.suit}`) : "\u2014"
         )
       );
-      children.push(text("\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u0440\u0430\u0443\u043D\u0434 \u0447\u0435\u0440\u0435\u0437 \u043C\u0433\u043D\u043E\u0432\u0435\u043D\u0438\u0435\u2026"));
+      children.push(
+        text(
+          s.roundWinner === id ? tr(s, "\u0422\u044B \u0432\u044B\u0438\u0433\u0440\u0430\u043B \u0440\u0430\u0443\u043D\u0434! \u{1F3C6}", "You won the round! \u{1F3C6}") : s.roundWinner ? tr(s, `\u0412\u044B\u0438\u0433\u0440\u0430\u043B: ${playerName(ctx, s.roundWinner)}`, `Winner: ${playerName(ctx, s.roundWinner)}`) : tr(s, "\u041D\u0438\u0447\u044C\u044F", "Draw")
+        )
+      );
+      children.push(text(tr(s, "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u0440\u0430\u0443\u043D\u0434 \u0447\u0435\u0440\u0435\u0437 \u043C\u0433\u043D\u043E\u0432\u0435\u043D\u0438\u0435\u2026", "Next round in a moment\u2026")));
     }
-    return column(children, { gap: 12 });
+    return column(children, { gap: 12, key: `language:${s.language}` });
   }
 
   // src/sdk/runtime.ts

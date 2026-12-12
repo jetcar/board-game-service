@@ -298,14 +298,14 @@ export const game: Game<State> = {
 
   onAction(ctx: Ctx<State>, a: PlayerAction): void {
     const s = ctx.state;
+    if (a.type === "language" && s.phase === "lobby" && (a.payload === "ru" || a.payload === "en")) {
+      s.language = a.payload;
+      return;
+    }
     const isHost = s.order[0] === a.playerId;
 
     if (s.phase === "lobby") {
       if (!isHost) return;
-      if (a.type === "language" && (a.payload === "ru" || a.payload === "en")) {
-        s.language = a.payload;
-        return;
-      }
       if (a.type === "level") {
         const lvl = Number(a.payload);
         if (LEVELS[lvl]) setLevel(s, lvl);
@@ -489,8 +489,8 @@ export const game: Game<State> = {
       const langRow = (enabled: boolean) =>
         row(
           [
-            button("RU", "language", { payload: "ru", disabled: !enabled, variant: s.language === "ru" ? "primary" : "ghost" }),
-            button("EN", "language", { payload: "en", disabled: !enabled, variant: s.language === "en" ? "primary" : "ghost" }),
+            button("Русский", "language", { payload: "ru", disabled: !enabled, variant: s.language === "ru" ? "primary" : "ghost" }),
+            button("English", "language", { payload: "en", disabled: !enabled, variant: s.language === "en" ? "primary" : "ghost" }),
           ],
           { gap: 8, align: "center" },
         );
@@ -525,7 +525,7 @@ export const game: Game<State> = {
               ? button(tr(s, "Начать игру", "Start game"), "start", { disabled: s.order.length < game.minPlayers })
               : text(tr(s, "Ожидайте старта от ведущего", "Waiting for host to start"), { size: "m", color: "#94A3B8" }),
           ],
-          { gap: 12, align: "center" },
+          { gap: 12, align: "center", key: `language:${s.language}` },
         );
       }
       return { lobby: true, public: tvLobby, players };
@@ -618,7 +618,7 @@ export const game: Game<State> = {
             text(tr(s, `Игра завершена · счёт ${s.teamScore}/${s.targetScore}`, `Game over · score ${s.teamScore}/${s.targetScore}`), { size: "l" }),
             text(s.event, { size: "m", color: "#CBD5E1" }),
           ],
-          { gap: 12, align: "center" },
+          { gap: 12, align: "center", key: `language:${s.language}` },
         );
         continue;
       }
@@ -631,7 +631,7 @@ export const game: Game<State> = {
             text(tr(s, `Твои стражи: ${meeplesAvailable(s, p.id)}/${maxM}`, `Your guards: ${meeplesAvailable(s, p.id)}/${maxM}`), { size: "m" }),
             ...(s.event ? [text(s.event, { size: "s", color: "#7DD3FC" })] : []),
           ],
-          { gap: 10, align: "center" },
+          { gap: 10, align: "center", key: `language:${s.language}` },
         );
         continue;
       }
@@ -669,7 +669,7 @@ export const game: Game<State> = {
             const tags: string[] = [];
             if (optInfo?.closesMist) tags.push(tr(s, "✨ закроет туман", "✨ closes mist"));
             else if ((optInfo?.ghostsAdded ?? 0) > 0) tags.push(`👻+${optInfo!.ghostsAdded}`);
-            if ((optInfo?.scoreHint ?? 0) > 0) tags.push(`+${optInfo!.scoreHint} оч.`);
+            if ((optInfo?.scoreHint ?? 0) > 0) tags.push(tr(s, `+${optInfo!.scoreHint} оч.`, `+${optInfo!.scoreHint} pts`));
             const tagSuffix = tags.length ? ` · ${tags.join(" ")}` : "";
             children.push(
               text(
@@ -769,7 +769,7 @@ export const game: Game<State> = {
         children.push(button(tr(s, `Изгнать до 3 призраков (на поле ${ghostsOnBoard})`, `Banish up to 3 ghosts (${ghostsOnBoard} on board)`), "banish-ghosts", { variant: "ghost" }));
       }
 
-      players[p.id] = column(children, { gap: 10, align: "center" });
+      players[p.id] = column(children, { gap: 10, align: "center", key: `language:${s.language}` });
     }
 
     return { lobby: false, public: tvScene, players };

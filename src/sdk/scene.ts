@@ -45,6 +45,7 @@ export function settlersBoard(
     targets?: NonNullable<Extract<SceneNode, { kind: "settlers-board" }>["targets"]>;
     width?: number;
     height?: number;
+    language?: "ru" | "en";
   } = {},
 ): SceneNode {
   return { kind: "settlers-board", asset, hexes, buildings, roads, ports, ...opts };

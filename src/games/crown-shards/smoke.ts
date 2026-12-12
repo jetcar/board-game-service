@@ -95,4 +95,24 @@ afterLimit.removePlayer(leavingAtLimit);
 afterLimit.addPlayer("Три");
 assert.equal(afterLimit.getState().phase, "finished", "joining after the last round cannot restart the game");
 
+{
+  const langRt = new GameRuntime(game, { seed: 12 });
+  assert.equal(langRt.getState().language, "ru", "default language is ru");
+  langRt.dispatch({ playerId: "host", type: "language", payload: "en" });
+  assert.equal(langRt.getState().language, "en", "TV host can switch language in waiting phase");
+  const p1 = langRt.addPlayer("Alice");
+  const waitingSnap = langRt.snapshot();
+  assert.equal((waitingSnap.players?.[p1] as { key?: string } | undefined)?.key, "language:en", "phone root carries language key");
+  assert.ok(JSON.stringify(waitingSnap.public).includes("Crown Shards"), "TV renders English title");
+  assert.ok(JSON.stringify(waitingSnap.players?.[p1]).includes("English"), "waiting phone renders language toggle");
+  langRt.dispatch({ playerId: p1, type: "language", payload: "ru" });
+  assert.equal(langRt.getState().language, "ru", "player can switch back to ru in waiting phase");
+  langRt.dispatch({ playerId: p1, type: "language", payload: "en" });
+  const p2 = langRt.addPlayer("Bob");
+  const enSnap = langRt.snapshot();
+  assert.equal((enSnap.players?.[p1] as { key?: string } | undefined)?.key, "language:en");
+  assert.ok(JSON.stringify(enSnap.players?.[p1]).includes("Choose a card to play"), "active phone renders English prompt");
+  assert.ok(JSON.stringify(enSnap.players?.[p2]).includes("Alice's turn"), "waiting phone renders English turn text");
+}
+
 console.log("crown-shards.smoke: OK");

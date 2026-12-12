@@ -21,6 +21,7 @@
   }
 
   // src/games/crown-shards/index.ts
+  var tr = (s, ru, en) => s.language === "en" ? en : ru;
   var WIDTH = 5;
   var MAX_ROUNDS = 6;
   var GOAL = 3;
@@ -35,10 +36,14 @@
   var SPAWNS = [{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 1, y: 4 }, { x: 4, y: 4 }];
   var TOKENS = ["\u{1F7E3}", "\u{1F535}", "\u{1F7E0}", "\u{1F7E2}"];
   var CARD_INFO = {
-    scout: { title: "\u0420\u0430\u0437\u0432\u0435\u0434\u043A\u0430", hint: "1 \u043A\u043B\u0435\u0442\u043A\u0430 \u043F\u043E \u043F\u0440\u044F\u043C\u043E\u0439", icon: "\u{1F9ED}" },
-    charge: { title: "\u0420\u044B\u0432\u043E\u043A", hint: "2 \u043A\u043B\u0435\u0442\u043A\u0438 \u043F\u043E \u043F\u0440\u044F\u043C\u043E\u0439", icon: "\u26A1" },
-    shadow: { title: "\u0422\u0435\u043D\u044C", hint: "1 \u043A\u043B\u0435\u0442\u043A\u0430 \u043F\u043E \u0434\u0438\u0430\u0433\u043E\u043D\u0430\u043B\u0438 \u0438\u043B\u0438 \u043F\u0440\u044F\u043C\u043E", icon: "\u{1F312}" }
+    scout: { titleRu: "\u0420\u0430\u0437\u0432\u0435\u0434\u043A\u0430", titleEn: "Scout", hintRu: "1 \u043A\u043B\u0435\u0442\u043A\u0430 \u043F\u043E \u043F\u0440\u044F\u043C\u043E\u0439", hintEn: "1 orthogonal step", icon: "\u{1F9ED}" },
+    charge: { titleRu: "\u0420\u044B\u0432\u043E\u043A", titleEn: "Charge", hintRu: "2 \u043A\u043B\u0435\u0442\u043A\u0438 \u043F\u043E \u043F\u0440\u044F\u043C\u043E\u0439", hintEn: "2 orthogonal steps", icon: "\u26A1" },
+    shadow: { titleRu: "\u0422\u0435\u043D\u044C", titleEn: "Shadow", hintRu: "1 \u043A\u043B\u0435\u0442\u043A\u0430 \u043F\u043E \u0434\u0438\u0430\u0433\u043E\u043D\u0430\u043B\u0438 \u0438\u043B\u0438 \u043F\u0440\u044F\u043C\u043E", hintEn: "1 diagonal or orthogonal step", icon: "\u{1F312}" }
   };
+  function cardInfo(s, card) {
+    const info = CARD_INFO[card];
+    return { title: tr(s, info.titleRu, info.titleEn), hint: tr(s, info.hintRu, info.hintEn), icon: info.icon };
+  }
   function shuffledDeck(rng) {
     const deck = ["scout", "charge", "shadow", "scout", "charge", "shadow", "scout", "charge", "shadow"];
     for (let i = deck.length - 1; i > 0; i--) {
@@ -94,7 +99,7 @@
     return ctx.state.order[ctx.state.activeIndex];
   }
   function playerName(ctx, id) {
-    return ctx.players.find((p) => p.id === id)?.name ?? ctx.state.players[id]?.name ?? "\u0418\u0433\u0440\u043E\u043A";
+    return ctx.players.find((p) => p.id === id)?.name ?? ctx.state.players[id]?.name ?? tr(ctx.state, "\u0418\u0433\u0440\u043E\u043A", "Player");
   }
   function advanceTurn(ctx) {
     const s = ctx.state;
@@ -116,7 +121,7 @@
     minPlayers: 2,
     maxPlayers: 4,
     setup() {
-      return { players: {}, crystals: [...CRYSTALS], order: [], activeIndex: 0, round: 1, phase: "waiting", selectedIndex: null };
+      return { language: "ru", players: {}, crystals: [...CRYSTALS], order: [], activeIndex: 0, round: 1, phase: "waiting", selectedIndex: null };
     },
     onJoin(ctx, player) {
       const s = ctx.state;
@@ -165,6 +170,10 @@
     },
     onAction(ctx, action) {
       const s = ctx.state;
+      if (action.type === "language" && s.phase === "waiting" && (action.payload === "ru" || action.payload === "en")) {
+        s.language = action.payload;
+        return;
+      }
       if (!ctx.playerIds.includes(action.playerId) || activePlayer(ctx) !== action.playerId) return;
       if (s.phase === "choose-card" && action.type === "play-card") {
         const index = Number(action.payload);
@@ -205,7 +214,9 @@
     },
     render(ctx) {
       const players = {};
-      for (const p of ctx.players) players[p.id] = renderPhone(ctx, p.id);
+      for (const p of ctx.players) {
+        players[p.id] = { ...renderPhone(ctx, p.id), key: `language:${ctx.state.language}` };
+      }
       return { public: renderTv(ctx), players };
     }
   };
@@ -238,41 +249,63 @@
       text(`${TOKENS[i]} ${playerName(ctx, id)}`, { weight: id === current ? "bold" : "normal" }),
       text(`\u{1F48E} ${s.players[id]?.score ?? 0}`, { color: "#F5C451", weight: "bold" })
     ], { gap: 6 }));
-    const headline = s.phase === "finished" ? "\u041A\u043E\u0440\u043E\u043D\u0430 \u043D\u0430\u0439\u0434\u0435\u043D\u0430!" : s.phase === "waiting" ? "\u0416\u0434\u0451\u043C \u0438\u0433\u0440\u043E\u043A\u043E\u0432" : `\u0425\u043E\u0434: ${currentName}`;
-    const nodes = [text("\u041E\u0441\u043A\u043E\u043B\u043A\u0438 \u043A\u043E\u0440\u043E\u043D\u044B", { size: "xl", weight: "bold" }), text(`${headline} \xB7 \u043A\u0440\u0443\u0433 ${Math.min(s.round, MAX_ROUNDS)} / ${MAX_ROUNDS}`, { size: "l" }), ...score, spacer(8), ...boardRows(ctx)];
-    nodes.push(text("\u{1F33F} \u0440\u0430\u0432\u043D\u0438\u043D\u0430   \u{1F332} \u043B\u0435\u0441   \u{1F30A} \u0432\u043E\u0434\u0430   \u26F0\uFE0F \u0433\u043E\u0440\u044B   \u{1F3DB}\uFE0F \u0440\u0443\u0438\u043D\u044B   \u{1F48E} \u043A\u0440\u0438\u0441\u0442\u0430\u043B\u043B", { size: "s", color: "#AAB6C8" }));
-    nodes.push(text(s.phase === "finished" ? winnerText(ctx) : "\u0421\u043E\u0431\u0435\u0440\u0438 3 \u043A\u0440\u0438\u0441\u0442\u0430\u043B\u043B\u0430. \u0412\u043E\u0434\u0430 \u0438 \u0433\u043E\u0440\u044B \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u044E\u0442 \u043F\u0443\u0442\u044C.", { size: "m", color: "#AAB6C8" }));
+    const headline = s.phase === "finished" ? tr(s, "\u041A\u043E\u0440\u043E\u043D\u0430 \u043D\u0430\u0439\u0434\u0435\u043D\u0430!", "Crown found!") : s.phase === "waiting" ? tr(s, "\u0416\u0434\u0451\u043C \u0438\u0433\u0440\u043E\u043A\u043E\u0432", "Waiting for players") : tr(s, `\u0425\u043E\u0434: ${currentName}`, `Turn: ${currentName}`);
+    const nodes = [
+      text(tr(s, "\u041E\u0441\u043A\u043E\u043B\u043A\u0438 \u043A\u043E\u0440\u043E\u043D\u044B", "Crown Shards"), { size: "xl", weight: "bold" }),
+      text(tr(s, `${headline} \xB7 \u043A\u0440\u0443\u0433 ${Math.min(s.round, MAX_ROUNDS)} / ${MAX_ROUNDS}`, `${headline} \xB7 round ${Math.min(s.round, MAX_ROUNDS)} / ${MAX_ROUNDS}`), { size: "l" }),
+      ...score,
+      spacer(8),
+      ...boardRows(ctx)
+    ];
+    nodes.push(text(tr(s, "\u{1F33F} \u0440\u0430\u0432\u043D\u0438\u043D\u0430   \u{1F332} \u043B\u0435\u0441   \u{1F30A} \u0432\u043E\u0434\u0430   \u26F0\uFE0F \u0433\u043E\u0440\u044B   \u{1F3DB}\uFE0F \u0440\u0443\u0438\u043D\u044B   \u{1F48E} \u043A\u0440\u0438\u0441\u0442\u0430\u043B\u043B", "\u{1F33F} plain   \u{1F332} forest   \u{1F30A} water   \u26F0\uFE0F mountain   \u{1F3DB}\uFE0F ruins   \u{1F48E} crystal"), { size: "s", color: "#AAB6C8" }));
+    nodes.push(text(s.phase === "finished" ? winnerText(ctx) : tr(s, "\u0421\u043E\u0431\u0435\u0440\u0438 3 \u043A\u0440\u0438\u0441\u0442\u0430\u043B\u043B\u0430. \u0412\u043E\u0434\u0430 \u0438 \u0433\u043E\u0440\u044B \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u044E\u0442 \u043F\u0443\u0442\u044C.", "Collect 3 crystals. Water and mountains block the path."), { size: "m", color: "#AAB6C8" }));
     return column(nodes, { gap: 8 });
   }
   function winnerText(ctx) {
-    const max = Math.max(0, ...ctx.state.order.map((id) => ctx.state.players[id]?.score ?? 0));
-    const winners = ctx.state.order.filter((id) => ctx.state.players[id]?.score === max);
+    const s = ctx.state;
+    const max = Math.max(0, ...s.order.map((id) => s.players[id]?.score ?? 0));
+    const winners = s.order.filter((id) => s.players[id]?.score === max);
     const names = winners.map((id) => playerName(ctx, id));
+    if (s.language === "en") {
+      const crystalWord2 = max === 1 ? "crystal" : "crystals";
+      return `${names.join(" and ")} \u2014 ${max} ${crystalWord2}!`;
+    }
     const crystalWord = max === 1 ? "\u043A\u0440\u0438\u0441\u0442\u0430\u043B\u043B" : max > 1 && max < 5 ? "\u043A\u0440\u0438\u0441\u0442\u0430\u043B\u043B\u0430" : "\u043A\u0440\u0438\u0441\u0442\u0430\u043B\u043B\u043E\u0432";
     return `${names.join(" \u0438 ")} \u2014 ${max} ${crystalWord}!`;
   }
   function renderPhone(ctx, id) {
     const s = ctx.state;
     const player = s.players[id];
-    if (!player) return column([text("\u0418\u0433\u0440\u0430\u044E\u0442 4 \u0443\u0447\u0430\u0441\u0442\u043D\u0438\u043A\u0430"), text("\u0422\u044B \u043C\u043E\u0436\u0435\u0448\u044C \u043F\u0440\u0438\u0441\u043E\u0435\u0434\u0438\u043D\u0438\u0442\u044C\u0441\u044F \u043A \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0439 \u043F\u0430\u0440\u0442\u0438\u0438.")], { gap: 12 });
-    if (s.phase === "finished") return column([text("\u041F\u0430\u0440\u0442\u0438\u044F \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430", { size: "l", weight: "bold" }), text(winnerText(ctx))], { gap: 12 });
+    if (!player) return column([text(tr(s, "\u0418\u0433\u0440\u0430\u044E\u0442 4 \u0443\u0447\u0430\u0441\u0442\u043D\u0438\u043A\u0430", "4 players are in the match")), text(tr(s, "\u0422\u044B \u043C\u043E\u0436\u0435\u0448\u044C \u043F\u0440\u0438\u0441\u043E\u0435\u0434\u0438\u043D\u0438\u0442\u044C\u0441\u044F \u043A \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0439 \u043F\u0430\u0440\u0442\u0438\u0438.", "You can join the next match."))], { gap: 12 });
+    if (s.phase === "finished") return column([text(tr(s, "\u041F\u0430\u0440\u0442\u0438\u044F \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430", "Game over"), { size: "l", weight: "bold" }), text(winnerText(ctx))], { gap: 12 });
+    if (s.phase === "waiting") {
+      return column([
+        text(tr(s, "\u041E\u0441\u043A\u043E\u043B\u043A\u0438 \u043A\u043E\u0440\u043E\u043D\u044B", "Crown Shards"), { size: "xl", weight: "bold" }),
+        text(tr(s, "\u041D\u0443\u0436\u0435\u043D \u0435\u0449\u0451 \u043E\u0434\u0438\u043D \u0438\u0433\u0440\u043E\u043A", "Waiting for another player"), { color: "#AAB6C8" }),
+        text(tr(s, "\u041A\u0430\u0440\u0442\u044B \u0443\u0436\u0435 \u0433\u043E\u0442\u043E\u0432\u044B. \u0418\u0433\u0440\u0430 \u043D\u0430\u0447\u043D\u0451\u0442\u0441\u044F, \u043A\u043E\u0433\u0434\u0430 \u043F\u0440\u0438\u0441\u043E\u0435\u0434\u0438\u043D\u0438\u0442\u0441\u044F \u0432\u0442\u043E\u0440\u043E\u0439 \u0443\u0447\u0430\u0441\u0442\u043D\u0438\u043A.", "Your cards are ready. The game starts when a second player joins."), { size: "s" }),
+        row([
+          button("\u0420\u0443\u0441\u0441\u043A\u0438\u0439", "language", { payload: "ru", variant: s.language === "ru" ? "primary" : "ghost", disabled: s.language === "ru" }),
+          button("English", "language", { payload: "en", variant: s.language === "en" ? "primary" : "ghost", disabled: s.language === "en" })
+        ], { gap: 8 })
+      ], { gap: 12 });
+    }
     const isMyTurn = activePlayer(ctx) === id;
-    const children = [text(`\u0422\u0432\u043E\u0439 \u0441\u0447\u0451\u0442: ${player.score} \u{1F48E}`, { size: "l", weight: "bold" })];
+    const children = [text(tr(s, `\u0422\u0432\u043E\u0439 \u0441\u0447\u0451\u0442: ${player.score} \u{1F48E}`, `Your score: ${player.score} \u{1F48E}`), { size: "l", weight: "bold" })];
     if (!isMyTurn) {
-      children.push(text(s.phase === "waiting" ? "\u041D\u0443\u0436\u0435\u043D \u0435\u0449\u0451 \u043E\u0434\u0438\u043D \u0438\u0433\u0440\u043E\u043A" : `\u0425\u043E\u0434 \u0438\u0433\u0440\u043E\u043A\u0430 ${playerName(ctx, activePlayer(ctx) ?? "")}`, { color: "#AAB6C8" }));
-      children.push(text("\u041A\u0430\u0440\u0442\u044B \u043E\u0441\u0442\u0430\u044E\u0442\u0441\u044F \u0443 \u0442\u0435\u0431\u044F \u0434\u043E \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0433\u043E \u0445\u043E\u0434\u0430.", { size: "s" }));
+      children.push(text(tr(s, `\u0425\u043E\u0434 \u0438\u0433\u0440\u043E\u043A\u0430 ${playerName(ctx, activePlayer(ctx) ?? "")}`, `${playerName(ctx, activePlayer(ctx) ?? "")}'s turn`), { color: "#AAB6C8" }));
+      children.push(text(tr(s, "\u041A\u0430\u0440\u0442\u044B \u043E\u0441\u0442\u0430\u044E\u0442\u0441\u044F \u0443 \u0442\u0435\u0431\u044F \u0434\u043E \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0433\u043E \u0445\u043E\u0434\u0430.", "Your cards stay in hand until your next turn."), { size: "s" }));
       return column(children, { gap: 12 });
     }
     if (s.phase === "choose-move" && s.selectedIndex !== null) {
-      const card = player.hand[s.selectedIndex];
-      children.push(text(`${CARD_INFO[card].icon} ${CARD_INFO[card].title}: \u0432\u044B\u0431\u0435\u0440\u0438 \u043A\u043B\u0435\u0442\u043A\u0443`, { size: "l", weight: "bold" }));
-      const options = validMoves(ctx, id, card);
+      const info = cardInfo(s, player.hand[s.selectedIndex]);
+      children.push(text(tr(s, `${info.icon} ${info.title}: \u0432\u044B\u0431\u0435\u0440\u0438 \u043A\u043B\u0435\u0442\u043A\u0443`, `${info.icon} ${info.title}: choose a cell`), { size: "l", weight: "bold" }));
+      const options = validMoves(ctx, id, player.hand[s.selectedIndex]);
       for (const cell of options) children.push(button(`${"ABCDE"[cell.x]}${cell.y + 1}  \xB7  ${terrainIcon(TERRAIN[cell.y][cell.x])}${hasCrystal(ctx, cell) ? " \u{1F48E}" : ""}`, "move", { payload: key(cell), variant: "primary" }));
       return column(children, { gap: 10 });
     }
-    children.push(text("\u0412\u044B\u0431\u0435\u0440\u0438 \u043A\u0430\u0440\u0442\u0443 \u0434\u043B\u044F \u0445\u043E\u0434\u0430", { size: "l", weight: "bold" }));
+    children.push(text(tr(s, "\u0412\u044B\u0431\u0435\u0440\u0438 \u043A\u0430\u0440\u0442\u0443 \u0434\u043B\u044F \u0445\u043E\u0434\u0430", "Choose a card to play"), { size: "l", weight: "bold" }));
     player.hand.forEach((card, index) => {
-      const info = CARD_INFO[card];
+      const info = cardInfo(s, card);
       children.push(button(`${info.icon}  ${info.title} \xB7 ${info.hint}`, "play-card", { payload: String(index), variant: "primary" }));
     });
     return column(children, { gap: 12 });

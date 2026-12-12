@@ -32,37 +32,38 @@
   // src/games/farmfront/cards.ts
   var RESOURCES = ["wood", "brick", "wheat", "plutonium", "weapons"];
   var RESOURCE_LABELS = { wood: "\u0414\u0435\u0440\u0435\u0432\u043E", brick: "\u041A\u0438\u0440\u043F\u0438\u0447", wheat: "\u041F\u0448\u0435\u043D\u0438\u0446\u0430", plutonium: "\u041F\u043B\u0443\u0442\u043E\u043D\u0438\u0439", weapons: "\u041E\u0440\u0443\u0436\u0438\u0435" };
+  var RESOURCE_LABELS_EN = { wood: "Wood", brick: "Brick", wheat: "Wheat", plutonium: "Plutonium", weapons: "Weapons" };
   var SPECIES = [
-    { id: "cows", name: "\u041A\u043E\u0440\u043E\u0432\u044B", icon: "\u{1F404}", color: "#51b7c2" },
-    { id: "pigs", name: "\u0421\u0432\u0438\u043D\u044C\u0438", icon: "\u{1F416}", color: "#ed8887" },
-    { id: "sheep", name: "\u041E\u0432\u0446\u044B", icon: "\u{1F411}", color: "#d7c9a4" },
-    { id: "chickens", name: "\u041A\u0443\u0440\u044B", icon: "\u{1F413}", color: "#e4b34e" }
+    { id: "cows", name: "\u041A\u043E\u0440\u043E\u0432\u044B", en: "Cows", icon: "\u{1F404}", color: "#51b7c2" },
+    { id: "pigs", name: "\u0421\u0432\u0438\u043D\u044C\u0438", en: "Pigs", icon: "\u{1F416}", color: "#ed8887" },
+    { id: "sheep", name: "\u041E\u0432\u0446\u044B", en: "Sheep", icon: "\u{1F411}", color: "#d7c9a4" },
+    { id: "chickens", name: "\u041A\u0443\u0440\u044B", en: "Chickens", icon: "\u{1F413}", color: "#e4b34e" }
   ];
   var MUTATIONS = {
-    adorable: { name: "\u041C\u0438\u043B\u0430\u0448\u043A\u0438", text: "\u041B\u044E\u0434\u0438 \u043C\u0438\u0440\u043D\u043E \u043E\u0441\u0442\u0430\u044E\u0442\u0441\u044F \u0432 \u0432\u0430\u0448\u0438\u0445 \u0440\u0435\u0433\u0438\u043E\u043D\u0430\u0445 \u0438 \u043F\u043E\u043C\u043E\u0433\u0430\u044E\u0442 \u0437\u0430\u0449\u0438\u0449\u0430\u0442\u044C\u0441\u044F. \u0418\u0445 \u043D\u0435\u043B\u044C\u0437\u044F \u043F\u0435\u0440\u0435\u043C\u0435\u0449\u0430\u0442\u044C." },
-    blueBlooded: { name: "\u0413\u043E\u043B\u0443\u0431\u0430\u044F \u043A\u0440\u043E\u0432\u044C", text: "\u041D\u0430\u0447\u043D\u0438\u0442\u0435 \u0441 \u0430\u0440\u0441\u0435\u043D\u0430\u043B\u043E\u043C \u0438 \u0442\u0440\u0435\u043C\u044F \u0441\u0442\u0430\u0434\u0430\u043C\u0438 \u0432\u043C\u0435\u0441\u0442\u043E \u0430\u043C\u0431\u0430\u0440\u0430 \u0438 \u0434\u0432\u0443\u0445 \u0441\u0442\u0430\u0434." },
-    deranged: { name: "\u0411\u0435\u0437\u0443\u043C\u043D\u044B\u0435", text: "\u0412\u0441\u0435 \u0440\u0435\u0441\u0443\u0440\u0441\u044B \u0443\u043D\u0438\u0432\u0435\u0440\u0441\u0430\u043B\u044C\u043D\u044B. \u041B\u044E\u0431\u0430\u044F \u043F\u043E\u043A\u0443\u043F\u043A\u0430 \u0441\u0442\u043E\u0438\u0442 \u043D\u0430 \u043E\u0434\u0438\u043D \u0440\u0435\u0441\u0443\u0440\u0441 \u0431\u043E\u043B\u044C\u0448\u0435 \u043E\u0431\u044B\u0447\u043D\u043E\u0433\u043E." },
-    flying: { name: "\u041A\u0440\u044B\u043B\u0430\u0442\u044B\u0435", text: "\u041F\u043E\u0441\u043B\u0435 \u043F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0438 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E \u043F\u0435\u0440\u0435\u0440\u0430\u0441\u043F\u0440\u0435\u0434\u0435\u043B\u0438\u0442\u0435 \u0441\u0442\u0430\u0434\u0430 \u043C\u0435\u0436\u0434\u0443 \u0441\u0432\u043E\u0438\u043C\u0438 \u0440\u0435\u0433\u0438\u043E\u043D\u0430\u043C\u0438." },
-    intelligent: { name: "\u0413\u0435\u043D\u0438\u0438", text: "\u041B\u044E\u0431\u0430\u044F \u043F\u043E\u043A\u0443\u043F\u043A\u0430 \u0437\u0430 \u0447\u0435\u0442\u044B\u0440\u0435 \u043E\u0434\u0438\u043D\u0430\u043A\u043E\u0432\u044B\u0445 \u0440\u0435\u0441\u0443\u0440\u0441\u0430; \u043E\u0431\u043C\u0435\u043D \u0441 \u0437\u0430\u043F\u0430\u0441\u043E\u043C 2:1. \u041C\u043E\u0436\u043D\u043E \u043F\u043B\u0430\u0442\u0438\u0442\u044C \u043E\u0431\u044B\u0447\u043D\u0443\u044E \u0441\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C." },
-    insecure: { name: "\u0422\u0440\u0435\u0432\u043E\u0436\u043D\u044B\u0435", text: "\u041D\u0430\u0447\u043D\u0438\u0442\u0435 \u0441 \u043F\u043B\u0443\u0442\u043E\u043D\u0438\u0435\u043C. \u041F\u0440\u0438 \u0434\u0443\u0431\u043B\u0435 \u0440\u0435\u0441\u0443\u0440\u0441\u043E\u0432 \u043E\u0431\u044F\u0437\u0430\u0442\u0435\u043B\u044C\u043D\u043E \u043D\u0430\u043D\u0435\u0441\u0438\u0442\u0435 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0439 \u044F\u0434\u0435\u0440\u043D\u044B\u0439 \u0443\u0434\u0430\u0440." },
-    lucky: { name: "\u0412\u0435\u0437\u0443\u043D\u0447\u0438\u043A\u0438", text: "\u0412\u044B\u0431\u0438\u0440\u0430\u0439\u0442\u0435 \u043E\u0431\u0430 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u0430 \u043F\u0440\u043E\u0438\u0437\u0432\u043E\u0434\u0441\u0442\u0432\u0430. \u0427\u0443\u0436\u043E\u0439 \xAB?\xBB \u043F\u0440\u0438\u043D\u043E\u0441\u0438\u0442 \u0441\u043B\u0443\u0447\u0430\u0439\u043D\u044B\u0439 \u0440\u0435\u0441\u0443\u0440\u0441; \xAB??\xBB \u2014 \u0434\u0432\u0430 \u043E\u0434\u0438\u043D\u0430\u043A\u043E\u0432\u044B\u0445." },
-    radioactive: { name: "\u0420\u0430\u0434\u0438\u043E\u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0435", text: "\u0412\u0430\u0448\u0438 \u0441\u0442\u0430\u0434\u0430 \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0430\u044E\u0442 \u044F\u0434\u0435\u0440\u043D\u043E\u0433\u043E \u0443\u0440\u043E\u043D\u0430. \u0412\u0437\u043B\u043E\u043C \u043C\u043E\u0436\u043D\u043E \u0437\u0430\u043C\u0435\u043D\u0438\u0442\u044C \u043D\u043E\u0432\u043E\u0439 \u043A\u0430\u0440\u0442\u043E\u0439 \u0448\u043F\u0438\u043E\u043D\u0430." },
-    regenerative: { name: "\u0420\u0435\u0433\u0435\u043D\u0435\u0440\u0430\u0446\u0438\u044F", text: "\u041E\u0434\u0438\u043D \u0440\u0430\u0437 \u0437\u0430 \u0431\u043E\u0439 \u0438\u0441\u0446\u0435\u043B\u0438\u0442\u0435 \u0432\u0441\u0435 \u0441\u0432\u043E\u0438 \u0441\u0442\u0430\u0434\u0430. \u041F\u043E\u043B\u0435\u0432\u043E\u0439 \u0433\u043E\u0441\u043F\u0438\u0442\u0430\u043B\u044C \u043C\u043E\u0436\u043D\u043E \u0437\u0430\u043C\u0435\u043D\u0438\u0442\u044C \u043D\u043E\u0432\u043E\u0439 \u043A\u0430\u0440\u0442\u043E\u0439." },
-    parasitic: { name: "\u041F\u0430\u0440\u0430\u0437\u0438\u0442\u044B", text: "\u041F\u043E\u043B\u0443\u0447\u0430\u0439\u0442\u0435 \u0440\u0435\u0441\u0443\u0440\u0441\u044B \u0442\u0430\u043A\u0436\u0435 \u0441 \u0447\u0443\u0436\u0438\u0445 \u0440\u0435\u0433\u0438\u043E\u043D\u043E\u0432, \u0441\u043E\u0441\u0435\u0434\u043D\u0438\u0445 \u0441 \u0432\u0430\u0448\u0438\u043C\u0438." },
-    zombie: { name: "\u0417\u043E\u043C\u0431\u0438", text: "\u0412\u043C\u0435\u0441\u0442\u043E \u0433\u0438\u0431\u0435\u043B\u0438 \u0432 \u0431\u043E\u044E \u0441\u0442\u0430\u0434\u043E \u043C\u043E\u0436\u0435\u0442 \u043E\u0442\u0441\u0442\u0443\u043F\u0438\u0442\u044C \u0441 \u043E\u0434\u043D\u0438\u043C \u0437\u0434\u043E\u0440\u043E\u0432\u044C\u0435\u043C \u043F\u043E \u043E\u0431\u044B\u0447\u043D\u044B\u043C \u043F\u0440\u0430\u0432\u0438\u043B\u0430\u043C \u043E\u0442\u0441\u0442\u0443\u043F\u043B\u0435\u043D\u0438\u044F." }
+    adorable: { name: "\u041C\u0438\u043B\u0430\u0448\u043A\u0438", text: "\u041B\u044E\u0434\u0438 \u043C\u0438\u0440\u043D\u043E \u043E\u0441\u0442\u0430\u044E\u0442\u0441\u044F \u0432 \u0432\u0430\u0448\u0438\u0445 \u0440\u0435\u0433\u0438\u043E\u043D\u0430\u0445 \u0438 \u043F\u043E\u043C\u043E\u0433\u0430\u044E\u0442 \u0437\u0430\u0449\u0438\u0449\u0430\u0442\u044C\u0441\u044F. \u0418\u0445 \u043D\u0435\u043B\u044C\u0437\u044F \u043F\u0435\u0440\u0435\u043C\u0435\u0449\u0430\u0442\u044C.", enName: "Adorable", enText: "Humans peacefully stay in your regions and help defend them. They cannot be moved." },
+    blueBlooded: { name: "\u0413\u043E\u043B\u0443\u0431\u0430\u044F \u043A\u0440\u043E\u0432\u044C", text: "\u041D\u0430\u0447\u043D\u0438\u0442\u0435 \u0441 \u0430\u0440\u0441\u0435\u043D\u0430\u043B\u043E\u043C \u0438 \u0442\u0440\u0435\u043C\u044F \u0441\u0442\u0430\u0434\u0430\u043C\u0438 \u0432\u043C\u0435\u0441\u0442\u043E \u0430\u043C\u0431\u0430\u0440\u0430 \u0438 \u0434\u0432\u0443\u0445 \u0441\u0442\u0430\u0434.", enName: "Blue-Blooded", enText: "Start with an armory and three herds instead of a barn and two herds." },
+    deranged: { name: "\u0411\u0435\u0437\u0443\u043C\u043D\u044B\u0435", text: "\u0412\u0441\u0435 \u0440\u0435\u0441\u0443\u0440\u0441\u044B \u0443\u043D\u0438\u0432\u0435\u0440\u0441\u0430\u043B\u044C\u043D\u044B. \u041B\u044E\u0431\u0430\u044F \u043F\u043E\u043A\u0443\u043F\u043A\u0430 \u0441\u0442\u043E\u0438\u0442 \u043D\u0430 \u043E\u0434\u0438\u043D \u0440\u0435\u0441\u0443\u0440\u0441 \u0431\u043E\u043B\u044C\u0448\u0435 \u043E\u0431\u044B\u0447\u043D\u043E\u0433\u043E.", enName: "Deranged", enText: "All resources are wild. Every purchase costs one more resource than usual." },
+    flying: { name: "\u041A\u0440\u044B\u043B\u0430\u0442\u044B\u0435", text: "\u041F\u043E\u0441\u043B\u0435 \u043F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0438 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E \u043F\u0435\u0440\u0435\u0440\u0430\u0441\u043F\u0440\u0435\u0434\u0435\u043B\u0438\u0442\u0435 \u0441\u0442\u0430\u0434\u0430 \u043C\u0435\u0436\u0434\u0443 \u0441\u0432\u043E\u0438\u043C\u0438 \u0440\u0435\u0433\u0438\u043E\u043D\u0430\u043C\u0438.", enName: "Flying", enText: "After preparation, freely redistribute herds among your regions." },
+    intelligent: { name: "\u0413\u0435\u043D\u0438\u0438", text: "\u041B\u044E\u0431\u0430\u044F \u043F\u043E\u043A\u0443\u043F\u043A\u0430 \u0437\u0430 \u0447\u0435\u0442\u044B\u0440\u0435 \u043E\u0434\u0438\u043D\u0430\u043A\u043E\u0432\u044B\u0445 \u0440\u0435\u0441\u0443\u0440\u0441\u0430; \u043E\u0431\u043C\u0435\u043D \u0441 \u0437\u0430\u043F\u0430\u0441\u043E\u043C 2:1. \u041C\u043E\u0436\u043D\u043E \u043F\u043B\u0430\u0442\u0438\u0442\u044C \u043E\u0431\u044B\u0447\u043D\u0443\u044E \u0441\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C.", enName: "Intelligent", enText: "Buy anything with four matching resources; bank trade 2:1. Normal costs still allowed." },
+    insecure: { name: "\u0422\u0440\u0435\u0432\u043E\u0436\u043D\u044B\u0435", text: "\u041D\u0430\u0447\u043D\u0438\u0442\u0435 \u0441 \u043F\u043B\u0443\u0442\u043E\u043D\u0438\u0435\u043C. \u041F\u0440\u0438 \u0434\u0443\u0431\u043B\u0435 \u0440\u0435\u0441\u0443\u0440\u0441\u043E\u0432 \u043E\u0431\u044F\u0437\u0430\u0442\u0435\u043B\u044C\u043D\u043E \u043D\u0430\u043D\u0435\u0441\u0438\u0442\u0435 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0439 \u044F\u0434\u0435\u0440\u043D\u044B\u0439 \u0443\u0434\u0430\u0440.", enName: "Insecure", enText: "Start with plutonium. On resource doubles, you must launch a free nuclear strike." },
+    lucky: { name: "\u0412\u0435\u0437\u0443\u043D\u0447\u0438\u043A\u0438", text: "\u0412\u044B\u0431\u0438\u0440\u0430\u0439\u0442\u0435 \u043E\u0431\u0430 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u0430 \u043F\u0440\u043E\u0438\u0437\u0432\u043E\u0434\u0441\u0442\u0432\u0430. \u0427\u0443\u0436\u043E\u0439 \xAB?\xBB \u043F\u0440\u0438\u043D\u043E\u0441\u0438\u0442 \u0441\u043B\u0443\u0447\u0430\u0439\u043D\u044B\u0439 \u0440\u0435\u0441\u0443\u0440\u0441; \xAB??\xBB \u2014 \u0434\u0432\u0430 \u043E\u0434\u0438\u043D\u0430\u043A\u043E\u0432\u044B\u0445.", enName: "Lucky", enText: 'Choose both production dice. Each opponent "?" gives a random resource; "??" gives two matching.' },
+    radioactive: { name: "\u0420\u0430\u0434\u0438\u043E\u0430\u043A\u0442\u0438\u0432\u043D\u044B\u0435", text: "\u0412\u0430\u0448\u0438 \u0441\u0442\u0430\u0434\u0430 \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0430\u044E\u0442 \u044F\u0434\u0435\u0440\u043D\u043E\u0433\u043E \u0443\u0440\u043E\u043D\u0430. \u0412\u0437\u043B\u043E\u043C \u043C\u043E\u0436\u043D\u043E \u0437\u0430\u043C\u0435\u043D\u0438\u0442\u044C \u043D\u043E\u0432\u043E\u0439 \u043A\u0430\u0440\u0442\u043E\u0439 \u0448\u043F\u0438\u043E\u043D\u0430.", enName: "Radioactive", enText: "Your herds take no nuclear damage. Hacking may be replaced with a new spy card." },
+    regenerative: { name: "\u0420\u0435\u0433\u0435\u043D\u0435\u0440\u0430\u0446\u0438\u044F", text: "\u041E\u0434\u0438\u043D \u0440\u0430\u0437 \u0437\u0430 \u0431\u043E\u0439 \u0438\u0441\u0446\u0435\u043B\u0438\u0442\u0435 \u0432\u0441\u0435 \u0441\u0432\u043E\u0438 \u0441\u0442\u0430\u0434\u0430. \u041F\u043E\u043B\u0435\u0432\u043E\u0439 \u0433\u043E\u0441\u043F\u0438\u0442\u0430\u043B\u044C \u043C\u043E\u0436\u043D\u043E \u0437\u0430\u043C\u0435\u043D\u0438\u0442\u044C \u043D\u043E\u0432\u043E\u0439 \u043A\u0430\u0440\u0442\u043E\u0439.", enName: "Regenerative", enText: "Once per battle, heal all your herds. Field Hospital may be replaced with a new spy card." },
+    parasitic: { name: "\u041F\u0430\u0440\u0430\u0437\u0438\u0442\u044B", text: "\u041F\u043E\u043B\u0443\u0447\u0430\u0439\u0442\u0435 \u0440\u0435\u0441\u0443\u0440\u0441\u044B \u0442\u0430\u043A\u0436\u0435 \u0441 \u0447\u0443\u0436\u0438\u0445 \u0440\u0435\u0433\u0438\u043E\u043D\u043E\u0432, \u0441\u043E\u0441\u0435\u0434\u043D\u0438\u0445 \u0441 \u0432\u0430\u0448\u0438\u043C\u0438.", enName: "Parasitic", enText: "Also gain resources from opponents\u2019 regions adjacent to yours." },
+    zombie: { name: "\u0417\u043E\u043C\u0431\u0438", text: "\u0412\u043C\u0435\u0441\u0442\u043E \u0433\u0438\u0431\u0435\u043B\u0438 \u0432 \u0431\u043E\u044E \u0441\u0442\u0430\u0434\u043E \u043C\u043E\u0436\u0435\u0442 \u043E\u0442\u0441\u0442\u0443\u043F\u0438\u0442\u044C \u0441 \u043E\u0434\u043D\u0438\u043C \u0437\u0434\u043E\u0440\u043E\u0432\u044C\u0435\u043C \u043F\u043E \u043E\u0431\u044B\u0447\u043D\u044B\u043C \u043F\u0440\u0430\u0432\u0438\u043B\u0430\u043C \u043E\u0442\u0441\u0442\u0443\u043F\u043B\u0435\u043D\u0438\u044F.", enName: "Zombie", enText: "Instead of dying in battle, a herd may retreat with 1 HP following normal retreat rules." }
   };
   var SPIES = {
-    blackmail: { name: "\u0428\u0430\u043D\u0442\u0430\u0436", text: "\u041F\u043E\u0441\u043C\u043E\u0442\u0440\u0438\u0442\u0435 \u0440\u0435\u0441\u0443\u0440\u0441\u044B \u0441\u043E\u043F\u0435\u0440\u043D\u0438\u043A\u0430 \u0441 \u0431\u043E\u043B\u044C\u0448\u0438\u043C \u043E\u0442\u043A\u0440\u044B\u0442\u044B\u043C \u0441\u0447\u0451\u0442\u043E\u043C \u0438 \u0437\u0430\u0431\u0435\u0440\u0438\u0442\u0435 \u0434\u043E \u0442\u0440\u0451\u0445 \u043D\u0430 \u0432\u044B\u0431\u043E\u0440.", count: 2 },
-    doubleAgent: { name: "\u0414\u0432\u043E\u0439\u043D\u043E\u0439 \u0430\u0433\u0435\u043D\u0442", text: "\u0423\u043A\u0440\u0430\u0434\u0438\u0442\u0435 \u043F\u043E \u0434\u0432\u0430 \u0441\u043B\u0443\u0447\u0430\u0439\u043D\u044B\u0445 \u0440\u0435\u0441\u0443\u0440\u0441\u0430 \u0443 \u043A\u0430\u0436\u0434\u043E\u0433\u043E \u0441\u043E\u043F\u0435\u0440\u043D\u0438\u043A\u0430 \u0441 \u0431\u043E\u043B\u044C\u0448\u0438\u043C \u043E\u0442\u043A\u0440\u044B\u0442\u044B\u043C \u0441\u0447\u0451\u0442\u043E\u043C.", count: 2 },
-    hospital: { name: "\u041F\u043E\u043B\u0435\u0432\u043E\u0439 \u0433\u043E\u0441\u043F\u0438\u0442\u0430\u043B\u044C", text: "\u0418\u0441\u0446\u0435\u043B\u0438\u0442\u0435 \u0432\u0441\u0435 \u0441\u0432\u043E\u0438 \u0441\u0442\u0430\u0434\u0430, \u043A\u0440\u043E\u043C\u0435 \u043D\u0430\u0445\u043E\u0434\u044F\u0449\u0438\u0445\u0441\u044F \u0432 \u0440\u0435\u0433\u0438\u043E\u043D\u0430\u0445, \u043E\u0431\u043B\u0443\u0447\u0451\u043D\u043D\u044B\u0445 \u0432 \u044D\u0442\u043E\u0442 \u0445\u043E\u0434.", count: 3 },
-    hacking: { name: "\u0412\u0437\u043B\u043E\u043C", text: "\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u0435 \u0443\u0440\u043E\u043D \u043E\u0434\u043D\u043E\u0433\u043E \u044F\u0434\u0435\u0440\u043D\u043E\u0433\u043E \u0443\u0434\u0430\u0440\u0430 \u043F\u043E \u0432\u0430\u043C. \u0421\u044B\u0433\u0440\u0430\u0439\u0442\u0435 \u0432 \u043E\u0442\u0432\u0435\u0442 \u043D\u0430 \u0443\u0434\u0430\u0440.", count: 3 },
-    pocket: { name: "\u041A\u0430\u0440\u043C\u0430\u043D\u043D\u0430\u044F \u0431\u043E\u043C\u0431\u0430", text: "\u041D\u0430\u043D\u0435\u0441\u0438\u0442\u0435 \u0434\u0432\u0430 \u0443\u0440\u043E\u043D\u0430 \u0441\u043E\u0441\u0435\u0434\u043D\u0435\u043C\u0443 \u0440\u0435\u0433\u0438\u043E\u043D\u0443. \u0417\u0430\u0449\u0438\u0442\u043D\u0438\u043A \u0440\u0430\u0441\u043F\u0440\u0435\u0434\u0435\u043B\u044F\u0435\u0442 \u0443\u0440\u043E\u043D. \u0412\u043E\u0437\u043C\u043E\u0436\u0435\u043D \u043E\u0442\u0432\u0435\u0442\u043D\u044B\u0439 \u0443\u0434\u0430\u0440.", count: 4 },
-    propaganda: { name: "\u041F\u0440\u043E\u043F\u0430\u0433\u0430\u043D\u0434\u0430", text: "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0440\u0435\u0441\u0443\u0440\u0441. \u041A\u0430\u0436\u0434\u044B\u0439 \u0441\u043E\u043F\u0435\u0440\u043D\u0438\u043A, \u0438\u043C\u0435\u044E\u0449\u0438\u0439 \u0435\u0433\u043E, \u043E\u0442\u0434\u0430\u0451\u0442 \u0432\u0430\u043C \u043E\u0434\u043D\u0443 \u043A\u0430\u0440\u0442\u0443.", count: 3 },
-    thievery: { name: "\u041A\u0440\u0430\u0436\u0430", text: "\u0412\u043E\u0437\u044C\u043C\u0438\u0442\u0435 \u0438\u0437 \u0437\u0430\u043F\u0430\u0441\u0430 \u0442\u0440\u0438 \u043E\u0434\u0438\u043D\u0430\u043A\u043E\u0432\u044B\u0445 \u0440\u0435\u0441\u0443\u0440\u0441\u0430 \u043D\u0430 \u0432\u044B\u0431\u043E\u0440.", count: 3 },
-    capitalism: { name: "\u041A\u0430\u043F\u0438\u0442\u0430\u043B\u0438\u0437\u043C", text: "\u041E\u0434\u043D\u043E \u0442\u0430\u0439\u043D\u043E\u0435 \u043F\u043E\u0431\u0435\u0434\u043D\u043E\u0435 \u043E\u0447\u043A\u043E.", count: 1, vp: true },
-    carnivorous: { name: "\u0425\u0438\u0449\u043D\u0438\u043A\u0438", text: "\u041E\u0434\u043D\u043E \u0442\u0430\u0439\u043D\u043E\u0435 \u043F\u043E\u0431\u0435\u0434\u043D\u043E\u0435 \u043E\u0447\u043A\u043E.", count: 1, vp: true },
-    domestication: { name: "\u041E\u0434\u043E\u043C\u0430\u0448\u043D\u0438\u0432\u0430\u043D\u0438\u0435", text: "\u041E\u0434\u043D\u043E \u0442\u0430\u0439\u043D\u043E\u0435 \u043F\u043E\u0431\u0435\u0434\u043D\u043E\u0435 \u043E\u0447\u043A\u043E.", count: 1, vp: true },
-    plumbing: { name: "\u0412\u043E\u0434\u043E\u043F\u0440\u043E\u0432\u043E\u0434", text: "\u041E\u0434\u043D\u043E \u0442\u0430\u0439\u043D\u043E\u0435 \u043F\u043E\u0431\u0435\u0434\u043D\u043E\u0435 \u043E\u0447\u043A\u043E.", count: 1, vp: true }
+    blackmail: { name: "\u0428\u0430\u043D\u0442\u0430\u0436", text: "\u041F\u043E\u0441\u043C\u043E\u0442\u0440\u0438\u0442\u0435 \u0440\u0435\u0441\u0443\u0440\u0441\u044B \u0441\u043E\u043F\u0435\u0440\u043D\u0438\u043A\u0430 \u0441 \u0431\u043E\u043B\u044C\u0448\u0438\u043C \u043E\u0442\u043A\u0440\u044B\u0442\u044B\u043C \u0441\u0447\u0451\u0442\u043E\u043C \u0438 \u0437\u0430\u0431\u0435\u0440\u0438\u0442\u0435 \u0434\u043E \u0442\u0440\u0451\u0445 \u043D\u0430 \u0432\u044B\u0431\u043E\u0440.", enName: "Blackmail", enText: "Inspect an opponent with more public VP and take up to three resources of your choice.", count: 2 },
+    doubleAgent: { name: "\u0414\u0432\u043E\u0439\u043D\u043E\u0439 \u0430\u0433\u0435\u043D\u0442", text: "\u0423\u043A\u0440\u0430\u0434\u0438\u0442\u0435 \u043F\u043E \u0434\u0432\u0430 \u0441\u043B\u0443\u0447\u0430\u0439\u043D\u044B\u0445 \u0440\u0435\u0441\u0443\u0440\u0441\u0430 \u0443 \u043A\u0430\u0436\u0434\u043E\u0433\u043E \u0441\u043E\u043F\u0435\u0440\u043D\u0438\u043A\u0430 \u0441 \u0431\u043E\u043B\u044C\u0448\u0438\u043C \u043E\u0442\u043A\u0440\u044B\u0442\u044B\u043C \u0441\u0447\u0451\u0442\u043E\u043C.", enName: "Double Agent", enText: "Steal two random resources from each opponent with more public VP.", count: 2 },
+    hospital: { name: "\u041F\u043E\u043B\u0435\u0432\u043E\u0439 \u0433\u043E\u0441\u043F\u0438\u0442\u0430\u043B\u044C", text: "\u0418\u0441\u0446\u0435\u043B\u0438\u0442\u0435 \u0432\u0441\u0435 \u0441\u0432\u043E\u0438 \u0441\u0442\u0430\u0434\u0430, \u043A\u0440\u043E\u043C\u0435 \u043D\u0430\u0445\u043E\u0434\u044F\u0449\u0438\u0445\u0441\u044F \u0432 \u0440\u0435\u0433\u0438\u043E\u043D\u0430\u0445, \u043E\u0431\u043B\u0443\u0447\u0451\u043D\u043D\u044B\u0445 \u0432 \u044D\u0442\u043E\u0442 \u0445\u043E\u0434.", enName: "Field Hospital", enText: "Heal all your herds except those in regions nuked this turn.", count: 3 },
+    hacking: { name: "\u0412\u0437\u043B\u043E\u043C", text: "\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u0435 \u0443\u0440\u043E\u043D \u043E\u0434\u043D\u043E\u0433\u043E \u044F\u0434\u0435\u0440\u043D\u043E\u0433\u043E \u0443\u0434\u0430\u0440\u0430 \u043F\u043E \u0432\u0430\u043C. \u0421\u044B\u0433\u0440\u0430\u0439\u0442\u0435 \u0432 \u043E\u0442\u0432\u0435\u0442 \u043D\u0430 \u0443\u0434\u0430\u0440.", enName: "Hacking", enText: "Cancel the damage of one nuclear strike against you. Play in response to a strike.", count: 3 },
+    pocket: { name: "\u041A\u0430\u0440\u043C\u0430\u043D\u043D\u0430\u044F \u0431\u043E\u043C\u0431\u0430", text: "\u041D\u0430\u043D\u0435\u0441\u0438\u0442\u0435 \u0434\u0432\u0430 \u0443\u0440\u043E\u043D\u0430 \u0441\u043E\u0441\u0435\u0434\u043D\u0435\u043C\u0443 \u0440\u0435\u0433\u0438\u043E\u043D\u0443. \u0417\u0430\u0449\u0438\u0442\u043D\u0438\u043A \u0440\u0430\u0441\u043F\u0440\u0435\u0434\u0435\u043B\u044F\u0435\u0442 \u0443\u0440\u043E\u043D. \u0412\u043E\u0437\u043C\u043E\u0436\u0435\u043D \u043E\u0442\u0432\u0435\u0442\u043D\u044B\u0439 \u0443\u0434\u0430\u0440.", enName: "Pocket Nuke", enText: "Deal two damage to an adjacent region. Defender assigns damage. Retaliation is possible.", count: 4 },
+    propaganda: { name: "\u041F\u0440\u043E\u043F\u0430\u0433\u0430\u043D\u0434\u0430", text: "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0440\u0435\u0441\u0443\u0440\u0441. \u041A\u0430\u0436\u0434\u044B\u0439 \u0441\u043E\u043F\u0435\u0440\u043D\u0438\u043A, \u0438\u043C\u0435\u044E\u0449\u0438\u0439 \u0435\u0433\u043E, \u043E\u0442\u0434\u0430\u0451\u0442 \u0432\u0430\u043C \u043E\u0434\u043D\u0443 \u043A\u0430\u0440\u0442\u0443.", enName: "Propaganda", enText: "Choose a resource. Every opponent who has it gives you one card.", count: 3 },
+    thievery: { name: "\u041A\u0440\u0430\u0436\u0430", text: "\u0412\u043E\u0437\u044C\u043C\u0438\u0442\u0435 \u0438\u0437 \u0437\u0430\u043F\u0430\u0441\u0430 \u0442\u0440\u0438 \u043E\u0434\u0438\u043D\u0430\u043A\u043E\u0432\u044B\u0445 \u0440\u0435\u0441\u0443\u0440\u0441\u0430 \u043D\u0430 \u0432\u044B\u0431\u043E\u0440.", enName: "Thievery", enText: "Take three matching resources of your choice from the supply.", count: 3 },
+    capitalism: { name: "\u041A\u0430\u043F\u0438\u0442\u0430\u043B\u0438\u0437\u043C", text: "\u041E\u0434\u043D\u043E \u0442\u0430\u0439\u043D\u043E\u0435 \u043F\u043E\u0431\u0435\u0434\u043D\u043E\u0435 \u043E\u0447\u043A\u043E.", enName: "Capitalism", enText: "One secret victory point.", count: 1, vp: true },
+    carnivorous: { name: "\u0425\u0438\u0449\u043D\u0438\u043A\u0438", text: "\u041E\u0434\u043D\u043E \u0442\u0430\u0439\u043D\u043E\u0435 \u043F\u043E\u0431\u0435\u0434\u043D\u043E\u0435 \u043E\u0447\u043A\u043E.", enName: "Carnivorous", enText: "One secret victory point.", count: 1, vp: true },
+    domestication: { name: "\u041E\u0434\u043E\u043C\u0430\u0448\u043D\u0438\u0432\u0430\u043D\u0438\u0435", text: "\u041E\u0434\u043D\u043E \u0442\u0430\u0439\u043D\u043E\u0435 \u043F\u043E\u0431\u0435\u0434\u043D\u043E\u0435 \u043E\u0447\u043A\u043E.", enName: "Domestication", enText: "One secret victory point.", count: 1, vp: true },
+    plumbing: { name: "\u0412\u043E\u0434\u043E\u043F\u0440\u043E\u0432\u043E\u0434", text: "\u041E\u0434\u043D\u043E \u0442\u0430\u0439\u043D\u043E\u0435 \u043F\u043E\u0431\u0435\u0434\u043D\u043E\u0435 \u043E\u0447\u043A\u043E.", enName: "Plumbing", enText: "One secret victory point.", count: 1, vp: true }
   };
   var COSTS = {
     barn: { wood: 1, brick: 1, wheat: 1, plutonium: 1 },
@@ -74,8 +75,17 @@
   // src/games/farmfront/rules.ts
   var emptyResources = () => ({ wood: 0, brick: 0, wheat: 0, plutonium: 0, weapons: 0 });
   function createState() {
-    return { phase: "lobby", players: {}, order: [], turn: 0, turnNumber: 0, regions: [], combat: null, nuke: null, retaliation: [], winner: null, log: [], dice: [], deck: [], discard: [], nukiest: null, ui: {}, serial: 0, attacked: [], nuked: [], startOwners: {}, setupBonus: 0, production: [], chosen: [], insecure: [], offers: [], blackmail: null, spawn: [], humanReserve: [] };
+    return { language: "ru", phase: "lobby", players: {}, order: [], turn: 0, turnNumber: 0, regions: [], combat: null, nuke: null, retaliation: [], winner: null, log: [], dice: [], deck: [], discard: [], nukiest: null, ui: {}, serial: 0, attacked: [], nuked: [], startOwners: {}, setupBonus: 0, production: [], chosen: [], insecure: [], offers: [], blackmail: null, spawn: [], humanReserve: [] };
   }
+  var tr = (s, ru, en) => s.language === "en" ? en : ru;
+  var resLabel = (s, r) => s.language === "en" ? RESOURCE_LABELS_EN[r] : RESOURCE_LABELS[r];
+  var spyName = (s, kind) => s.language === "en" ? SPIES[kind]?.enName ?? kind : SPIES[kind]?.name ?? kind;
+  var mutName = (s, m) => s.language === "en" ? MUTATIONS[m]?.enName ?? m : MUTATIONS[m]?.name ?? m;
+  var mutText = (s, m) => s.language === "en" ? MUTATIONS[m]?.enText ?? "" : MUTATIONS[m]?.text ?? "";
+  var specName = (s, id) => {
+    const sp = SPECIES.find((x) => x.id === id);
+    return sp ? s.language === "en" ? sp.en : sp.name : id;
+  };
   var active = (s) => s.order[s.turn] ?? null;
   var totalResources = (p) => RESOURCES.reduce((n, r) => n + p.resources[r], 0);
   function adjacent(a, b) {
@@ -107,7 +117,7 @@
     for (const pid of s.order) if (points(s, pid, true) >= 10) {
       s.winner = pid;
       s.phase = "finished";
-      note(s, `${s.players[pid].name} \u043F\u043E\u0431\u0435\u0436\u0434\u0430\u0435\u0442: ${points(s, pid, true)} \u043E\u0447\u043A\u043E\u0432!`);
+      note(s, tr(s, `${s.players[pid].name} \u043F\u043E\u0431\u0435\u0436\u0434\u0430\u0435\u0442: ${points(s, pid, true)} \u043E\u0447\u043A\u043E\u0432!`, `${s.players[pid].name} wins with ${points(s, pid, true)} VP!`));
       return;
     }
     if (s.combat || s.nuke || s.retaliation.length) return;
@@ -115,11 +125,11 @@
     const remaining = s.order.filter((pid) => !s.players[pid].eliminated);
     if (!remaining.length) {
       s.phase = "finished";
-      note(s, "\u0412\u0441\u0435 \u0444\u0440\u0430\u043A\u0446\u0438\u0438 \u0443\u043D\u0438\u0447\u0442\u043E\u0436\u0435\u043D\u044B. \u041D\u0438\u0447\u044C\u044F.");
+      note(s, tr(s, "\u0412\u0441\u0435 \u0444\u0440\u0430\u043A\u0446\u0438\u0438 \u0443\u043D\u0438\u0447\u0442\u043E\u0436\u0435\u043D\u044B. \u041D\u0438\u0447\u044C\u044F.", "All factions eliminated. Draw."));
     } else if (remaining.length === 1) {
       s.winner = remaining[0];
       s.phase = "finished";
-      note(s, "\u041D\u0430 \u043F\u043E\u043B\u0435 \u043E\u0441\u0442\u0430\u043B\u0430\u0441\u044C \u043E\u0434\u043D\u0430 \u0444\u0440\u0430\u043A\u0446\u0438\u044F.");
+      note(s, tr(s, "\u041D\u0430 \u043F\u043E\u043B\u0435 \u043E\u0441\u0442\u0430\u043B\u0430\u0441\u044C \u043E\u0434\u043D\u0430 \u0444\u0440\u0430\u043A\u0446\u0438\u044F.", "Only one faction remains on the board."));
     } else if (remaining.length > 1 && s.players[active(s)].eliminated) {
       do {
         s.turn = (s.turn + 1) % s.order.length;
@@ -184,7 +194,7 @@
       resetUI(s, pid);
     }
     s.phase = "setup";
-    note(s, "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043C\u0443\u0442\u0430\u0446\u0438\u044E \u0438 \u0441\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0439 \u0440\u0435\u0433\u0438\u043E\u043D \u043F\u043E \u043F\u043E\u0440\u044F\u0434\u043A\u0443 \u0445\u043E\u0434\u0430.");
+    note(s, tr(s, "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043C\u0443\u0442\u0430\u0446\u0438\u044E \u0438 \u0441\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0439 \u0440\u0435\u0433\u0438\u043E\u043D \u043F\u043E \u043F\u043E\u0440\u044F\u0434\u043A\u0443 \u0445\u043E\u0434\u0430.", "Choose a mutation and starting region in turn order."));
   }
   function beginTurn(s) {
     const pid = active(s);
@@ -205,7 +215,7 @@
     }
     s.spawn = owned(s, pid).filter((r) => r.building).map((r) => r.id);
     resetUI(s, pid);
-    note(s, `\u0425\u043E\u0434 ${s.turnNumber}: ${s.players[pid].name}.`);
+    note(s, tr(s, `\u0425\u043E\u0434 ${s.turnNumber}: ${s.players[pid].name}.`, `Turn ${s.turnNumber}: ${s.players[pid].name}.`));
     if (12 - herds(s, pid).length >= s.spawn.length) {
       for (const id of s.spawn) addHerd(s, pid, region(s, id));
       s.spawn = [];
@@ -231,7 +241,7 @@
       p.nukes++;
       if (!s.nukiest || p.nukes > s.players[s.nukiest].nukes) s.nukiest = pid;
     } else region(s, rid).building = what;
-    note(s, `${p.name}: ${what === "spy" ? "\u043A\u0443\u043F\u043B\u0435\u043D \u0448\u043F\u0438\u043E\u043D" : what === "nuke" ? "\u0441\u043E\u0437\u0434\u0430\u043D\u0430 \u0431\u043E\u043C\u0431\u0430" : what === "barn" ? "\u043F\u043E\u0441\u0442\u0440\u043E\u0435\u043D \u0430\u043C\u0431\u0430\u0440" : "\u043F\u043E\u0441\u0442\u0440\u043E\u0435\u043D \u0430\u0440\u0441\u0435\u043D\u0430\u043B"}.`);
+    note(s, tr(s, `${p.name}: ${what === "spy" ? "\u043A\u0443\u043F\u043B\u0435\u043D \u0448\u043F\u0438\u043E\u043D" : what === "nuke" ? "\u0441\u043E\u0437\u0434\u0430\u043D\u0430 \u0431\u043E\u043C\u0431\u0430" : what === "barn" ? "\u043F\u043E\u0441\u0442\u0440\u043E\u0435\u043D \u0430\u043C\u0431\u0430\u0440" : "\u043F\u043E\u0441\u0442\u0440\u043E\u0435\u043D \u0430\u0440\u0441\u0435\u043D\u0430\u043B"}.`, `${p.name}: ${what === "spy" ? "bought a spy" : what === "nuke" ? "built a nuke" : what === "barn" ? "built a barn" : "built an armory"}.`));
     resetUI(s, pid);
   }
   function conquer(s, pid, r) {
@@ -240,7 +250,7 @@
     if (old && old !== pid) {
       if (!r.turmoil) {
         s.players[pid].conquest++;
-        note(s, `${s.players[pid].name}: \u0437\u0430\u0445\u0432\u0430\u0442 \u0440\u0435\u0433\u0438\u043E\u043D\u0430 ${r.id}, +1 \u043E\u0447\u043A\u043E.`);
+        note(s, tr(s, `${s.players[pid].name}: \u0437\u0430\u0445\u0432\u0430\u0442 \u0440\u0435\u0433\u0438\u043E\u043D\u0430 ${r.id}, +1 \u043E\u0447\u043A\u043E.`, `${s.players[pid].name}: conquered region ${r.id}, +1 VP.`));
       }
       r.turmoil = true;
     }
@@ -291,7 +301,7 @@
     }
     c.rounds++;
     c.stage = "damageA";
-    s.dice = [`\u0410\u0442\u0430\u043A\u0430: ${a.join(" \xB7 ")}`, `\u0417\u0430\u0449\u0438\u0442\u0430: ${d.join(" \xB7 ")}`];
+    s.dice = [`${tr(s, "\u0410\u0442\u0430\u043A\u0430", "Attack")}: ${a.join(" \xB7 ")}`, `${tr(s, "\u0417\u0430\u0449\u0438\u0442\u0430", "Defense")}: ${d.join(" \xB7 ")}`];
     advanceDamage(s);
   }
   function removeHerd(r, h) {
@@ -343,7 +353,7 @@
     if (!pocket && !free) s.players[pid].spentNukes++;
     s.nuke = { attacker: pid, defender: r.owner, region: target, pocket, stage: "defend", damage: pocket ? 2 : 0 };
     if (!s.nuked.includes(target)) s.nuked.push(target);
-    note(s, `${s.players[pid].name}: ${pocket ? "\u043A\u0430\u0440\u043C\u0430\u043D\u043D\u0430\u044F \u0431\u043E\u043C\u0431\u0430" : "\u044F\u0434\u0435\u0440\u043D\u044B\u0439 \u0443\u0434\u0430\u0440"} \u043F\u043E \u0440\u0435\u0433\u0438\u043E\u043D\u0443 ${target}.`);
+    note(s, tr(s, `${s.players[pid].name}: ${pocket ? "\u043A\u0430\u0440\u043C\u0430\u043D\u043D\u0430\u044F \u0431\u043E\u043C\u0431\u0430" : "\u044F\u0434\u0435\u0440\u043D\u044B\u0439 \u0443\u0434\u0430\u0440"} \u043F\u043E \u0440\u0435\u0433\u0438\u043E\u043D\u0443 ${target}.`, `${s.players[pid].name}: ${pocket ? "pocket nuke" : "nuclear strike"} on region ${target}.`));
     resetUI(s, pid);
   }
   function finishNuke(s) {
@@ -386,15 +396,15 @@
     }
     const doubles = s.production.length === 2 ? s.production[0] === s.production[1] : s.chosen[0] === s.chosen[1];
     if (doubles) s.insecure = s.order.filter((player) => mutation(s, player, "insecure") && nukeTargets(s, player).length > 0);
-    s.dice = s.chosen.map((r) => RESOURCE_LABELS[r]);
+    s.dice = s.chosen.map((r) => resLabel(s, r));
     s.phase = "discard";
-    note(s, `\u041F\u0440\u043E\u0438\u0437\u0432\u043E\u0434\u0441\u0442\u0432\u043E: ${s.dice.join(" + ")}.`);
+    note(s, tr(s, `\u041F\u0440\u043E\u0438\u0437\u0432\u043E\u0434\u0441\u0442\u0432\u043E: ${s.dice.join(" + ")}.`, `Production: ${s.dice.join(" + ")}.`));
   }
   function consumeSpy(s, pid, id) {
     const p = s.players[pid], card = p.spies.find((c) => c.id === id);
     p.spies = p.spies.filter((c) => c.id !== id);
     s.discard.push(card.kind);
-    note(s, `${p.name}: ${SPIES[card.kind].name}.`);
+    note(s, `${p.name}: ${spyName(s, card.kind)}.`);
     return card;
   }
   function stealRandom(ctx, from, to, count) {
@@ -408,34 +418,34 @@
     }
   }
   var readySpies = (s, pid, kind) => s.players[pid].spies.filter((c) => c.bought < s.turnNumber && (!kind || c.kind === kind));
-  var nameR = (r) => `\u2116${r.id} \xB7 ${RESOURCE_LABELS[r.resource]}`;
+  var nameR = (s, r) => `${tr(s, "\u2116", "#")}${r.id} \xB7 ${resLabel(s, r.resource)}`;
   var action = (label, type, payload) => ({ label, type, ...payload === void 0 ? {} : { payload } });
   function possibleActions(s, pid) {
     if (!Object.hasOwn(s.players, pid) || !s.order.includes(pid) || s.phase === "finished") return [];
     const p = s.players[pid], u = s.ui[pid], isActive = active(s) === pid, out = [];
     const add = (label, type, payload) => out.push(action(label, type, payload));
-    const back = () => add("\u2190 \u041D\u0430\u0437\u0430\u0434", "menu", "main");
+    const back = () => add(tr(s, "\u2190 \u041D\u0430\u0437\u0430\u0434", "\u2190 Back"), "menu", "main");
     if (s.phase === "lobby") {
-      for (const sp of SPECIES) if (!s.order.some((id) => id !== pid && s.players[id].species === sp.id)) add(`${sp.icon} ${sp.name}${p.species === sp.id ? " \u2713" : ""}`, "species", sp.id);
-      if (pid === s.order[0] && s.order.length >= 3) add("\u041D\u0430\u0447\u0430\u0442\u044C \u043F\u0430\u0440\u0442\u0438\u044E", "start");
+      for (const sp of SPECIES) if (!s.order.some((id) => id !== pid && s.players[id].species === sp.id)) add(`${sp.icon} ${specName(s, sp.id)}${p.species === sp.id ? " \u2713" : ""}`, "species", sp.id);
+      if (pid === s.order[0] && s.order.length >= 3) add(tr(s, "\u041D\u0430\u0447\u0430\u0442\u044C \u043F\u0430\u0440\u0442\u0438\u044E", "Start game"), "start");
       return out;
     }
     if (s.phase === "setup") {
       if (!isActive) return out;
       if (!p.mutation) {
-        for (const m of p.mutationChoices) add(`${MUTATIONS[m].name}: ${MUTATIONS[m].text}`, "mutation", m);
+        for (const m of p.mutationChoices) add(`${mutName(s, m)}: ${mutText(s, m)}`, "mutation", m);
       } else if (!owned(s, pid).length) {
-        for (const r of s.regions.filter((x) => x.starting && !x.owner)) add(`\u041D\u0430\u0447\u0430\u0442\u044C \u0432 ${nameR(r)}`, "settle", r.id);
+        for (const r of s.regions.filter((x) => x.starting && !x.owner)) add(tr(s, `\u041D\u0430\u0447\u0430\u0442\u044C \u0432 ${nameR(s, r)}`, `Start in ${nameR(s, r)}`), "settle", r.id);
       } else if (s.setupBonus) {
-        for (const r of RESOURCES) add(`\u0421\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0439 \u0440\u0435\u0441\u0443\u0440\u0441: ${RESOURCE_LABELS[r]}`, "bonus", r);
-      } else add("\u041F\u0435\u0440\u0435\u0434\u0430\u0442\u044C \u0432\u044B\u0431\u043E\u0440 / \u043D\u0430\u0447\u0430\u0442\u044C \u0438\u0433\u0440\u0443", "setupNext");
+        for (const r of RESOURCES) add(tr(s, `\u0421\u0442\u0430\u0440\u0442\u043E\u0432\u044B\u0439 \u0440\u0435\u0441\u0443\u0440\u0441: ${resLabel(s, r)}`, `Starting resource: ${resLabel(s, r)}`), "bonus", r);
+      } else add(tr(s, "\u041F\u0435\u0440\u0435\u0434\u0430\u0442\u044C \u0432\u044B\u0431\u043E\u0440 / \u043D\u0430\u0447\u0430\u0442\u044C \u0438\u0433\u0440\u0443", "Next player / start game"), "setupNext");
       return out;
     }
     if (s.blackmail) {
       if (s.blackmail.pid === pid) {
         const target = s.players[s.blackmail.target];
-        for (const r of RESOURCES) if (target.resources[r]) add(`\u0417\u0430\u0431\u0440\u0430\u0442\u044C ${RESOURCE_LABELS[r]} (\u0443 \u0441\u043E\u043F\u0435\u0440\u043D\u0438\u043A\u0430 ${target.resources[r]})`, "blackmailTake", r);
-        add("\u0417\u0430\u043A\u043E\u043D\u0447\u0438\u0442\u044C \u0448\u0430\u043D\u0442\u0430\u0436", "blackmailEnd");
+        for (const r of RESOURCES) if (target.resources[r]) add(tr(s, `\u0417\u0430\u0431\u0440\u0430\u0442\u044C ${resLabel(s, r)} (\u0443 \u0441\u043E\u043F\u0435\u0440\u043D\u0438\u043A\u0430 ${target.resources[r]})`, `Take ${resLabel(s, r)} (opponent has ${target.resources[r]})`), "blackmailTake", r);
+        add(tr(s, "\u0417\u0430\u043A\u043E\u043D\u0447\u0438\u0442\u044C \u0448\u0430\u043D\u0442\u0430\u0436", "End blackmail"), "blackmailEnd");
       }
       return out;
     }
@@ -443,48 +453,48 @@
       const n = s.nuke, responder = n.defender ?? n.attacker;
       if (pid !== responder) return out;
       if (n.stage === "defend") {
-        for (const c of readySpies(s, pid, "hacking")) add("\u0412\u0437\u043B\u043E\u043C: \u043E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u0443\u0440\u043E\u043D", "blockNuke", c.id);
-        add(mutation(s, pid, "radioactive") ? "\u041F\u0440\u0438\u043D\u044F\u0442\u044C \u0443\u0434\u0430\u0440: \u0438\u043C\u043C\u0443\u043D\u0438\u0442\u0435\u0442" : "\u041F\u0440\u0438\u043D\u044F\u0442\u044C \u044F\u0434\u0435\u0440\u043D\u044B\u0439 \u0443\u0434\u0430\u0440", "acceptNuke");
+        for (const c of readySpies(s, pid, "hacking")) add(tr(s, "\u0412\u0437\u043B\u043E\u043C: \u043E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u0443\u0440\u043E\u043D", "Hacking: cancel damage"), "blockNuke", c.id);
+        add(mutation(s, pid, "radioactive") ? tr(s, "\u041F\u0440\u0438\u043D\u044F\u0442\u044C \u0443\u0434\u0430\u0440: \u0438\u043C\u043C\u0443\u043D\u0438\u0442\u0435\u0442", "Accept strike: immune") : tr(s, "\u041F\u0440\u0438\u043D\u044F\u0442\u044C \u044F\u0434\u0435\u0440\u043D\u044B\u0439 \u0443\u0434\u0430\u0440", "Accept nuclear strike"), "acceptNuke");
       } else {
         const r = region(s, n.region);
-        for (const h of r.herds) add(`\u0423\u0440\u043E\u043D \u0441\u0442\u0430\u0434\u0443 ${h.id} (${h.hp} HP)`, "pocketDamage", h.id);
-        if (r.humans) add("\u0423\u0440\u043E\u043D \u0447\u0435\u043B\u043E\u0432\u0435\u043A\u0443", "pocketDamage", "human");
+        for (const h of r.herds) add(tr(s, `\u0423\u0440\u043E\u043D \u0441\u0442\u0430\u0434\u0443 ${h.id} (${h.hp} HP)`, `Damage herd ${h.id} (${h.hp} HP)`), "pocketDamage", h.id);
+        if (r.humans) add(tr(s, "\u0423\u0440\u043E\u043D \u0447\u0435\u043B\u043E\u0432\u0435\u043A\u0443", "Damage human"), "pocketDamage", "human");
       }
       return out;
     }
     if (s.combat) {
       const c = s.combat, r = region(s, c.region), participant = pid === c.attacker || pid === c.defender;
       if (!participant) return out;
-      if (mutation(s, pid, "regenerative") && !c.healed.includes(pid) && herds(s, pid).some((h) => h.hp === 1) && !["damageA", "damageD"].includes(c.stage)) add("\u0420\u0435\u0433\u0435\u043D\u0435\u0440\u0430\u0446\u0438\u044F: \u0438\u0441\u0446\u0435\u043B\u0438\u0442\u044C \u0432\u0441\u0435 \u0441\u0442\u0430\u0434\u0430", "regenerate");
-      if (isActive && !["damageA", "damageD"].includes(c.stage)) for (const card of readySpies(s, pid, "hospital")) add("\u041F\u043E\u043B\u0435\u0432\u043E\u0439 \u0433\u043E\u0441\u043F\u0438\u0442\u0430\u043B\u044C: \u0438\u0441\u0446\u0435\u043B\u0438\u0442\u044C \u0441\u0442\u0430\u0434\u0430", "hospital", card.id);
+      if (mutation(s, pid, "regenerative") && !c.healed.includes(pid) && herds(s, pid).some((h) => h.hp === 1) && !["damageA", "damageD"].includes(c.stage)) add(tr(s, "\u0420\u0435\u0433\u0435\u043D\u0435\u0440\u0430\u0446\u0438\u044F: \u0438\u0441\u0446\u0435\u043B\u0438\u0442\u044C \u0432\u0441\u0435 \u0441\u0442\u0430\u0434\u0430", "Regenerative: heal all herds"), "regenerate");
+      if (isActive && !["damageA", "damageD"].includes(c.stage)) for (const card of readySpies(s, pid, "hospital")) add(tr(s, "\u041F\u043E\u043B\u0435\u0432\u043E\u0439 \u0433\u043E\u0441\u043F\u0438\u0442\u0430\u043B\u044C: \u0438\u0441\u0446\u0435\u043B\u0438\u0442\u044C \u0441\u0442\u0430\u0434\u0430", "Field Hospital: heal herds"), "hospital", card.id);
       if (isActive) {
-        if (u.menu !== "spies") add("\u0428\u043F\u0438\u043E\u043D\u044B \u0432 \u0431\u043E\u044E", "menu", "spies");
+        if (u.menu !== "spies") add(tr(s, "\u0428\u043F\u0438\u043E\u043D\u044B \u0432 \u0431\u043E\u044E", "Spies in combat"), "menu", "spies");
         else {
           for (const card of readySpies(s, pid)) {
-            if (card.kind === "doubleAgent") add(SPIES[card.kind].name, "doubleAgent", card.id);
-            if (card.kind === "thievery" || card.kind === "propaganda") for (const res of RESOURCES) add(`${SPIES[card.kind].name}: ${RESOURCE_LABELS[res]}`, "resourceSpy", { card: card.id, resource: res });
-            if (card.kind === "blackmail") for (const other of s.order.filter((id) => id !== pid && points(s, id) > points(s, pid))) add(`\u0428\u0430\u043D\u0442\u0430\u0436: ${s.players[other].name}`, "blackmail", { card: card.id, target: other });
-            if (s.deck.length && (card.kind === "hacking" && p.mutation === "radioactive" || card.kind === "hospital" && p.mutation === "regenerative")) add(`\u0417\u0430\u043C\u0435\u043D\u0438\u0442\u044C: ${SPIES[card.kind].name}`, "replaceSpy", card.id);
+            if (card.kind === "doubleAgent") add(spyName(s, card.kind), "doubleAgent", card.id);
+            if (card.kind === "thievery" || card.kind === "propaganda") for (const res of RESOURCES) add(`${spyName(s, card.kind)}: ${resLabel(s, res)}`, "resourceSpy", { card: card.id, resource: res });
+            if (card.kind === "blackmail") for (const other of s.order.filter((id) => id !== pid && points(s, id) > points(s, pid))) add(`${tr(s, "\u0428\u0430\u043D\u0442\u0430\u0436", "Blackmail")}: ${s.players[other].name}`, "blackmail", { card: card.id, target: other });
+            if (s.deck.length && (card.kind === "hacking" && p.mutation === "radioactive" || card.kind === "hospital" && p.mutation === "regenerative")) add(`${tr(s, "\u0417\u0430\u043C\u0435\u043D\u0438\u0442\u044C", "Replace")}: ${spyName(s, card.kind)}`, "replaceSpy", card.id);
           }
           back();
         }
       }
-      if (c.stage === "before" && !c.ready.includes(pid)) add("\u0413\u043E\u0442\u043E\u0432 \u043A \u0431\u0440\u043E\u0441\u043A\u0443 \u0431\u043E\u0435\u0432\u044B\u0445 \u043A\u0443\u0431\u0438\u043A\u043E\u0432", "combatRoll");
+      if (c.stage === "before" && !c.ready.includes(pid)) add(tr(s, "\u0413\u043E\u0442\u043E\u0432 \u043A \u0431\u0440\u043E\u0441\u043A\u0443 \u0431\u043E\u0435\u0432\u044B\u0445 \u043A\u0443\u0431\u0438\u043A\u043E\u0432", "Ready to roll combat dice"), "combatRoll");
       const assigning = c.stage === "damageA" && pid === c.attacker || c.stage === "damageD" && pid === c.defender;
       if (assigning) {
         for (const h of r.herds.filter((x) => x.owner === pid)) {
-          add(`\u0423\u0440\u043E\u043D \u0441\u0442\u0430\u0434\u0443 ${h.id} (${h.hp} HP)`, "combatDamage", h.id);
+          add(tr(s, `\u0423\u0440\u043E\u043D \u0441\u0442\u0430\u0434\u0443 ${h.id} (${h.hp} HP)`, `Damage herd ${h.id} (${h.hp} HP)`), "combatDamage", h.id);
           if (h.hp === 1 && mutation(s, pid, "zombie")) {
-            for (const dest of retreatOptions(s, pid)) if (pid !== c.attacker || c.origins[dest.id] > 0) add(`\u0417\u043E\u043C\u0431\u0438: ${h.id} \u2192 ${nameR(dest)}`, "zombie", { herd: h.id, region: dest.id });
+            for (const dest of retreatOptions(s, pid)) if (pid !== c.attacker || c.origins[dest.id] > 0) add(`${tr(s, "\u0417\u043E\u043C\u0431\u0438", "Zombie")}: ${h.id} \u2192 ${nameR(s, dest)}`, "zombie", { herd: h.id, region: dest.id });
           }
         }
-        if (pid === c.defender && r.humans) add("\u0423\u0440\u043E\u043D \u0447\u0435\u043B\u043E\u0432\u0435\u043A\u0443", "combatDamage", "human");
+        if (pid === c.defender && r.humans) add(tr(s, "\u0423\u0440\u043E\u043D \u0447\u0435\u043B\u043E\u0432\u0435\u043A\u0443", "Damage human"), "combatDamage", "human");
       }
-      if (c.stage === "after" && !c.ready.includes(pid)) add("\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C \u0431\u043E\u0439", "combatEnd");
+      if (c.stage === "after" && !c.ready.includes(pid)) add(tr(s, "\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C \u0431\u043E\u0439", "End battle"), "combatEnd");
       if (c.stage === "retreatA" && pid === c.attacker || c.stage === "retreatD" && pid === c.defender) {
-        add("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u0431\u043E\u0439", "combatContinue");
-        if (pid === c.attacker) add("\u041E\u0442\u0441\u0442\u0443\u043F\u0438\u0442\u044C \u0432 \u0438\u0441\u0445\u043E\u0434\u043D\u044B\u0435 \u0440\u0435\u0433\u0438\u043E\u043D\u044B", "retreat", "origins");
-        else for (const dest of retreatOptions(s, pid)) add(`\u041E\u0442\u0441\u0442\u0443\u043F\u0438\u0442\u044C \u0432 ${nameR(dest)}`, "retreat", dest.id);
+        add(tr(s, "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u0431\u043E\u0439", "Continue battle"), "combatContinue");
+        if (pid === c.attacker) add(tr(s, "\u041E\u0442\u0441\u0442\u0443\u043F\u0438\u0442\u044C \u0432 \u0438\u0441\u0445\u043E\u0434\u043D\u044B\u0435 \u0440\u0435\u0433\u0438\u043E\u043D\u044B", "Retreat to origin regions"), "retreat", "origins");
+        else for (const dest of retreatOptions(s, pid)) add(tr(s, `\u041E\u0442\u0441\u0442\u0443\u043F\u0438\u0442\u044C \u0432 ${nameR(s, dest)}`, `Retreat to ${nameR(s, dest)}`), "retreat", dest.id);
       }
       return out;
     }
@@ -492,137 +502,137 @@
     if (reaction && reaction.pid !== pid) return out;
     const forced = !reaction && s.insecure[0];
     if (forced) {
-      if (forced === pid) for (const r of nukeTargets(s, pid)) add(`\u0422\u0440\u0435\u0432\u043E\u0436\u043D\u044B\u0435: \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0439 \u0443\u0434\u0430\u0440 \u043F\u043E ${nameR(r)}`, "freeNuke", r.id);
+      if (forced === pid) for (const r of nukeTargets(s, pid)) add(tr(s, `\u0422\u0440\u0435\u0432\u043E\u0436\u043D\u044B\u0435: \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0439 \u0443\u0434\u0430\u0440 \u043F\u043E ${nameR(s, r)}`, `Insecure: free nuke on ${nameR(s, r)}`), "freeNuke", r.id);
       return out;
     }
     if (p.eliminated && !reaction) return out;
     if (reaction) {
       if (u.menu !== "payment") {
-        add("\u0417\u0430\u043A\u043E\u043D\u0447\u0438\u0442\u044C \u043E\u0442\u0432\u0435\u0442\u043D\u044B\u0435 \u0443\u0434\u0430\u0440\u044B", "retaliationEnd");
-        if (canBuy(s, pid, "nuke")) add("\u0421\u043E\u0437\u0434\u0430\u0442\u044C \u043E\u0442\u0432\u0435\u0442\u043D\u0443\u044E \u0431\u043E\u043C\u0431\u0443", "buy", { what: "nuke" });
-        if (p.nukes > p.spentNukes) for (const r of nukeTargets(s, pid, reaction.region)) add(`\u041E\u0442\u0432\u0435\u0442\u043D\u044B\u0439 \u0443\u0434\u0430\u0440: ${nameR(r)}`, "launch", r.id);
-        for (const c of readySpies(s, pid, "pocket")) for (const r of nukeTargets(s, pid, reaction.region).filter((r2) => r2.owner === reaction.attacker)) add(`\u041A\u0430\u0440\u043C\u0430\u043D\u043D\u0430\u044F \u0431\u043E\u043C\u0431\u0430: ${nameR(r)}`, "pocket", { card: c.id, region: r.id });
+        add(tr(s, "\u0417\u0430\u043A\u043E\u043D\u0447\u0438\u0442\u044C \u043E\u0442\u0432\u0435\u0442\u043D\u044B\u0435 \u0443\u0434\u0430\u0440\u044B", "End retaliation"), "retaliationEnd");
+        if (canBuy(s, pid, "nuke")) add(tr(s, "\u0421\u043E\u0437\u0434\u0430\u0442\u044C \u043E\u0442\u0432\u0435\u0442\u043D\u0443\u044E \u0431\u043E\u043C\u0431\u0443", "Build retaliation nuke"), "buy", { what: "nuke" });
+        if (p.nukes > p.spentNukes) for (const r of nukeTargets(s, pid, reaction.region)) add(`${tr(s, "\u041E\u0442\u0432\u0435\u0442\u043D\u044B\u0439 \u0443\u0434\u0430\u0440", "Retaliate")}: ${nameR(s, r)}`, "launch", r.id);
+        for (const c of readySpies(s, pid, "pocket")) for (const r of nukeTargets(s, pid, reaction.region).filter((r2) => r2.owner === reaction.attacker)) add(`${tr(s, "\u041A\u0430\u0440\u043C\u0430\u043D\u043D\u0430\u044F \u0431\u043E\u043C\u0431\u0430", "Pocket Nuke")}: ${nameR(s, r)}`, "pocket", { card: c.id, region: r.id });
         return out;
       }
     }
     if (isActive && s.phase === "preparation") {
       if (s.spawn.length && herds(s, pid).length < 12) {
-        for (const id of s.spawn) add(`\u041D\u043E\u0432\u043E\u0435 \u0441\u0442\u0430\u0434\u043E \u0432 ${nameR(region(s, id))}`, "spawn", id);
+        for (const id of s.spawn) add(tr(s, `\u041D\u043E\u0432\u043E\u0435 \u0441\u0442\u0430\u0434\u043E \u0432 ${nameR(s, region(s, id))}`, `New herd in ${nameR(s, region(s, id))}`), "spawn", id);
         return out;
       }
       if (mutation(s, pid, "flying")) {
         if (u.menu === "flyTarget") {
-          for (const r of owned(s, pid)) if (!r.herds.some((h) => h.id === u.selected[0])) add(`\u041F\u0435\u0440\u0435\u043B\u0435\u0442\u0435\u0442\u044C \u0432 ${nameR(r)}`, "flyTo", r.id);
+          for (const r of owned(s, pid)) if (!r.herds.some((h) => h.id === u.selected[0])) add(tr(s, `\u041F\u0435\u0440\u0435\u043B\u0435\u0442\u0435\u0442\u044C \u0432 ${nameR(s, r)}`, `Fly to ${nameR(s, r)}`), "flyTo", r.id);
           back();
         } else {
-          for (const r of owned(s, pid)) for (const h of r.herds) add(`\u041F\u0435\u0440\u0435\u043C\u0435\u0441\u0442\u0438\u0442\u044C ${h.id} \u0438\u0437 ${nameR(r)}`, "flySelect", h.id);
-          add("\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C \u043F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0443", "prepared");
+          for (const r of owned(s, pid)) for (const h of r.herds) add(tr(s, `\u041F\u0435\u0440\u0435\u043C\u0435\u0441\u0442\u0438\u0442\u044C ${h.id} \u0438\u0437 ${nameR(s, r)}`, `Move ${h.id} from ${nameR(s, r)}`), "flySelect", h.id);
+          add(tr(s, "\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C \u043F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0443", "Finish preparation"), "prepared");
         }
-      } else add("\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C \u043F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0443", "prepared");
+      } else add(tr(s, "\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C \u043F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0443", "Finish preparation"), "prepared");
       return out;
     }
     if (u.menu === "payment" && (isActive || reaction)) {
       const selected = u.payment ?? {}, total2 = Object.values(selected).reduce((a, b) => a + b, 0), required = Object.values(COSTS[u.purchase]).reduce((a, b) => a + b, 1);
       if (p.mutation === "deranged") {
         if (total2 < required) {
-          for (const r of RESOURCES) if (p.resources[r] > (selected[r] ?? 0)) add(`\u041E\u043F\u043B\u0430\u0442\u0438\u0442\u044C: ${RESOURCE_LABELS[r]} (${total2}/${required})`, "paymentAdd", r);
+          for (const r of RESOURCES) if (p.resources[r] > (selected[r] ?? 0)) add(tr(s, `\u041E\u043F\u043B\u0430\u0442\u0438\u0442\u044C: ${resLabel(s, r)} (${total2}/${required})`, `Pay: ${resLabel(s, r)} (${total2}/${required})`), "paymentAdd", r);
         }
-        if (total2 === required) add("\u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044C \u043F\u043E\u043A\u0443\u043F\u043A\u0443", "paymentCommit");
+        if (total2 === required) add(tr(s, "\u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044C \u043F\u043E\u043A\u0443\u043F\u043A\u0443", "Confirm purchase"), "paymentCommit");
       } else {
-        if (affordable(p, COSTS[u.purchase])) add("\u041E\u043F\u043B\u0430\u0442\u0438\u0442\u044C \u043E\u0431\u044B\u0447\u043D\u0443\u044E \u0441\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C", "paymentCommit");
-        for (const r of RESOURCES) if (p.resources[r] >= 4) add(`\u041E\u043F\u043B\u0430\u0442\u0438\u0442\u044C \u0447\u0435\u0442\u044B\u0440\u044C\u043C\u044F: ${RESOURCE_LABELS[r]}`, "paymentWild", r);
+        if (affordable(p, COSTS[u.purchase])) add(tr(s, "\u041E\u043F\u043B\u0430\u0442\u0438\u0442\u044C \u043E\u0431\u044B\u0447\u043D\u0443\u044E \u0441\u0442\u043E\u0438\u043C\u043E\u0441\u0442\u044C", "Pay normal cost"), "paymentCommit");
+        for (const r of RESOURCES) if (p.resources[r] >= 4) add(tr(s, `\u041E\u043F\u043B\u0430\u0442\u0438\u0442\u044C \u0447\u0435\u0442\u044B\u0440\u044C\u043C\u044F: ${resLabel(s, r)}`, `Pay four: ${resLabel(s, r)}`), "paymentWild", r);
       }
       back();
       return out;
     }
     if (!isActive) {
-      for (const offer of s.offers.filter((o) => o.to === pid && o.from !== active(s))) if (s.players[offer.from].resources[offer.give] >= offer.giveCount && p.resources[offer.want] >= offer.wantCount) add(`${s.players[offer.from].name}: ${offer.giveCount} ${RESOURCE_LABELS[offer.give]} \u0437\u0430 ${offer.wantCount} ${RESOURCE_LABELS[offer.want]}`, "tradeAccept", offer.id);
+      for (const offer of s.offers.filter((o) => o.to === pid && o.from !== active(s))) if (s.players[offer.from].resources[offer.give] >= offer.giveCount && p.resources[offer.want] >= offer.wantCount) add(`${s.players[offer.from].name}: ${offer.giveCount} ${resLabel(s, offer.give)} ${tr(s, "\u0437\u0430", "for")} ${offer.wantCount} ${resLabel(s, offer.want)}`, "tradeAccept", offer.id);
       if (u.menu === "tradeGive") {
-        for (const r of RESOURCES) if (p.resources[r] > 0) add(`\u041E\u0442\u0434\u0430\u044E ${RESOURCE_LABELS[r]}`, "tradeGive", r);
+        for (const r of RESOURCES) if (p.resources[r] > 0) add(tr(s, `\u041E\u0442\u0434\u0430\u044E ${resLabel(s, r)}`, `Give ${resLabel(s, r)}`), "tradeGive", r);
         back();
       } else if (u.menu === "tradeWant") {
-        for (const r of RESOURCES) if (r !== u.tradeGive) add(`\u0425\u043E\u0447\u0443 ${RESOURCE_LABELS[r]}`, "tradeWant", r);
+        for (const r of RESOURCES) if (r !== u.tradeGive) add(tr(s, `\u0425\u043E\u0447\u0443 ${resLabel(s, r)}`, `Want ${resLabel(s, r)}`), "tradeWant", r);
         back();
       } else if (u.menu === "tradeCount") {
         const give = u.tradeGiveCount, want = u.tradeWantCount;
-        if (give < p.resources[u.tradeGive]) add(`\u041E\u0442\u0434\u0430\u044E ${give} \u2192 ${give + 1}`, "tradeGiveMore");
-        if (give > 1) add(`\u041E\u0442\u0434\u0430\u044E ${give} \u2192 ${give - 1}`, "tradeGiveLess");
+        if (give < p.resources[u.tradeGive]) add(tr(s, `\u041E\u0442\u0434\u0430\u044E ${give} \u2192 ${give + 1}`, `Give ${give} \u2192 ${give + 1}`), "tradeGiveMore");
+        if (give > 1) add(tr(s, `\u041E\u0442\u0434\u0430\u044E ${give} \u2192 ${give - 1}`, `Give ${give} \u2192 ${give - 1}`), "tradeGiveLess");
         const maxWant = Math.max(0, ...s.order.filter((id) => id !== pid && id !== active(s)).map((id) => totalResources(s.players[id])));
-        if (want < maxWant) add(`\u041F\u043E\u043B\u0443\u0447\u0430\u044E ${want} \u2192 ${want + 1}`, "tradeWantMore");
-        if (want > 0) add(`\u041F\u043E\u043B\u0443\u0447\u0430\u044E ${want} \u2192 ${want - 1} (0 \u2014 \u043F\u043E\u0434\u0430\u0440\u043E\u043A)`, "tradeWantLess");
-        add(`${give} ${RESOURCE_LABELS[u.tradeGive]} \u0437\u0430 ${want} ${RESOURCE_LABELS[u.tradeWant]}: \u0432\u044B\u0431\u0440\u0430\u0442\u044C \u043F\u0430\u0440\u0442\u043D\u0451\u0440\u0430`, "tradePartner");
+        if (want < maxWant) add(tr(s, `\u041F\u043E\u043B\u0443\u0447\u0430\u044E ${want} \u2192 ${want + 1}`, `Receive ${want} \u2192 ${want + 1}`), "tradeWantMore");
+        if (want > 0) add(tr(s, `\u041F\u043E\u043B\u0443\u0447\u0430\u044E ${want} \u2192 ${want - 1} (0 \u2014 \u043F\u043E\u0434\u0430\u0440\u043E\u043A)`, `Receive ${want} \u2192 ${want - 1} (0 \u2014 gift)`), "tradeWantLess");
+        add(tr(s, `${give} ${resLabel(s, u.tradeGive)} \u0437\u0430 ${want} ${resLabel(s, u.tradeWant)}: \u0432\u044B\u0431\u0440\u0430\u0442\u044C \u043F\u0430\u0440\u0442\u043D\u0451\u0440\u0430`, `${give} ${resLabel(s, u.tradeGive)} for ${want} ${resLabel(s, u.tradeWant)}: choose partner`), "tradePartner");
         back();
       } else if (u.menu === "tradeWho") {
-        for (const other of s.order) if (other !== pid && other !== active(s) && !s.players[other].eliminated) add(`\u041F\u0440\u0435\u0434\u043B\u043E\u0436\u0438\u0442\u044C ${s.players[other].name}`, "tradeOffer", other);
+        for (const other of s.order) if (other !== pid && other !== active(s) && !s.players[other].eliminated) add(tr(s, `\u041F\u0440\u0435\u0434\u043B\u043E\u0436\u0438\u0442\u044C ${s.players[other].name}`, `Offer to ${s.players[other].name}`), "tradeOffer", other);
         back();
-      } else if (totalResources(p)) add("\u041F\u0440\u0435\u0434\u043B\u043E\u0436\u0438\u0442\u044C \u043E\u0431\u043C\u0435\u043D / \u043F\u043E\u0434\u0430\u0440\u043E\u043A", "menu", "tradeGive");
+      } else if (totalResources(p)) add(tr(s, "\u041F\u0440\u0435\u0434\u043B\u043E\u0436\u0438\u0442\u044C \u043E\u0431\u043C\u0435\u043D / \u043F\u043E\u0434\u0430\u0440\u043E\u043A", "Offer trade / gift"), "menu", "tradeGive");
       return out;
     }
     if (s.phase === "resources") {
-      if (!s.production.length && !mutation(s, pid, "lucky")) add("\u0411\u0440\u043E\u0441\u0438\u0442\u044C \u0440\u0435\u0441\u0443\u0440\u0441\u043D\u044B\u0435 \u043A\u0443\u0431\u0438\u043A\u0438", "resourceRoll");
-      else if (mutation(s, pid, "lucky") && s.chosen.length < 2) for (const r of RESOURCES) add(`\u041F\u0440\u043E\u0438\u0437\u0432\u043E\u0434\u0441\u0442\u0432\u043E ${s.chosen.length + 1}: ${RESOURCE_LABELS[r]}`, "resourceChoice", r);
-      else if (s.production.includes("?")) for (const r of RESOURCES) add(`\u0417\u0430\u043C\u0435\u043D\u0438\u0442\u044C \xAB?\xBB \u043D\u0430 ${RESOURCE_LABELS[r]}`, "resourceChoice", r);
+      if (!s.production.length && !mutation(s, pid, "lucky")) add(tr(s, "\u0411\u0440\u043E\u0441\u0438\u0442\u044C \u0440\u0435\u0441\u0443\u0440\u0441\u043D\u044B\u0435 \u043A\u0443\u0431\u0438\u043A\u0438", "Roll resource dice"), "resourceRoll");
+      else if (mutation(s, pid, "lucky") && s.chosen.length < 2) for (const r of RESOURCES) add(tr(s, `\u041F\u0440\u043E\u0438\u0437\u0432\u043E\u0434\u0441\u0442\u0432\u043E ${s.chosen.length + 1}: ${resLabel(s, r)}`, `Production ${s.chosen.length + 1}: ${resLabel(s, r)}`), "resourceChoice", r);
+      else if (s.production.includes("?")) for (const r of RESOURCES) add(tr(s, `\u0417\u0430\u043C\u0435\u043D\u0438\u0442\u044C \xAB?\xBB \u043D\u0430 ${resLabel(s, r)}`, `Replace "?" with ${resLabel(s, r)}`), "resourceChoice", r);
       return out;
     }
     if (u.menu === "moveTarget") {
-      for (const r of s.regions) if (!s.attacked.includes(r.id) && s.regions.some((from) => adjacent(from, r) && from.herds.some((h) => h.owner === pid && !h.acted))) add(`\u0414\u0432\u0438\u0433\u0430\u0442\u044C\u0441\u044F \u0432 ${nameR(r)}`, "moveTarget", r.id);
+      for (const r of s.regions) if (!s.attacked.includes(r.id) && s.regions.some((from) => adjacent(from, r) && from.herds.some((h) => h.owner === pid && !h.acted))) add(tr(s, `\u0414\u0432\u0438\u0433\u0430\u0442\u044C\u0441\u044F \u0432 ${nameR(s, r)}`, `Move to ${nameR(s, r)}`), "moveTarget", r.id);
       back();
       return out;
     }
     if (u.menu === "moveHerds") {
       const target = region(s, u.target);
-      for (const from of s.regions.filter((r) => adjacent(r, target))) for (const h of from.herds.filter((h2) => h2.owner === pid && !h2.acted)) add(`${u.selected.includes(h.id) ? "\u2713 " : ""}${h.id} \xB7 ${h.hp} HP \xB7 \u0438\u0437 \u2116${from.id}`, "selectHerd", h.id);
-      if (u.selected.length) add(`\u041F\u0435\u0440\u0435\u043C\u0435\u0441\u0442\u0438\u0442\u044C ${u.selected.length} \u0441\u0442\u0430\u0434 \u0432 \u2116${target.id}`, "moveCommit");
+      for (const from of s.regions.filter((r) => adjacent(r, target))) for (const h of from.herds.filter((h2) => h2.owner === pid && !h2.acted)) add(`${u.selected.includes(h.id) ? "\u2713 " : ""}${h.id} \xB7 ${h.hp} HP \xB7 ${tr(s, `\u0438\u0437 \u2116${from.id}`, `from #${from.id}`)}`, "selectHerd", h.id);
+      if (u.selected.length) add(tr(s, `\u041F\u0435\u0440\u0435\u043C\u0435\u0441\u0442\u0438\u0442\u044C ${u.selected.length} \u0441\u0442\u0430\u0434 \u0432 \u2116${target.id}`, `Move ${u.selected.length} herd(s) to #${target.id}`), "moveCommit");
       back();
       return out;
     }
     if (u.menu === "build") {
       for (const r of owned(s, pid)) {
-        if (!r.building && canBuy(s, pid, "barn")) add(`\u0410\u043C\u0431\u0430\u0440: ${nameR(r)}`, "buy", { what: "barn", region: r.id });
-        if (r.building === "barn" && canBuy(s, pid, "armory")) add(`\u0410\u0440\u0441\u0435\u043D\u0430\u043B: ${nameR(r)}`, "buy", { what: "armory", region: r.id });
+        if (!r.building && canBuy(s, pid, "barn")) add(`${tr(s, "\u0410\u043C\u0431\u0430\u0440", "Barn")}: ${nameR(s, r)}`, "buy", { what: "barn", region: r.id });
+        if (r.building === "barn" && canBuy(s, pid, "armory")) add(`${tr(s, "\u0410\u0440\u0441\u0435\u043D\u0430\u043B", "Armory")}: ${nameR(s, r)}`, "buy", { what: "armory", region: r.id });
       }
-      if (canBuy(s, pid, "spy")) add("\u041A\u0443\u043F\u0438\u0442\u044C \u0448\u043F\u0438\u043E\u043D\u0430", "buy", { what: "spy" });
-      if (canBuy(s, pid, "nuke")) add("\u0421\u043E\u0437\u0434\u0430\u0442\u044C \u0431\u043E\u043C\u0431\u0443", "buy", { what: "nuke" });
+      if (canBuy(s, pid, "spy")) add(tr(s, "\u041A\u0443\u043F\u0438\u0442\u044C \u0448\u043F\u0438\u043E\u043D\u0430", "Buy spy"), "buy", { what: "spy" });
+      if (canBuy(s, pid, "nuke")) add(tr(s, "\u0421\u043E\u0437\u0434\u0430\u0442\u044C \u0431\u043E\u043C\u0431\u0443", "Build nuke"), "buy", { what: "nuke" });
       back();
       return out;
     }
     if (u.menu === "bank") {
       const rate = mutation(s, pid, "intelligent") ? 2 : 3;
       for (const give of RESOURCES) if (p.resources[give] >= rate) {
-        for (const want of RESOURCES) if (give !== want) add(`${rate} ${RESOURCE_LABELS[give]} \u2192 1 ${RESOURCE_LABELS[want]}`, "bank", { give, want });
+        for (const want of RESOURCES) if (give !== want) add(`${rate} ${resLabel(s, give)} \u2192 1 ${resLabel(s, want)}`, "bank", { give, want });
       }
       back();
       return out;
     }
     if (u.menu === "nuke") {
-      if (p.nukes > p.spentNukes) for (const r of nukeTargets(s, pid)) add(`\u042F\u0434\u0435\u0440\u043D\u044B\u0439 \u0443\u0434\u0430\u0440 \u043F\u043E ${nameR(r)}`, "launch", r.id);
+      if (p.nukes > p.spentNukes) for (const r of nukeTargets(s, pid)) add(tr(s, `\u042F\u0434\u0435\u0440\u043D\u044B\u0439 \u0443\u0434\u0430\u0440 \u043F\u043E ${nameR(s, r)}`, `Nuclear strike on ${nameR(s, r)}`), "launch", r.id);
       back();
       return out;
     }
     if (u.menu === "spies") {
       for (const c of readySpies(s, pid)) {
-        if (c.kind === "hospital") add(SPIES[c.kind].name, "hospital", c.id);
-        if (c.kind === "doubleAgent") add(SPIES[c.kind].name, "doubleAgent", c.id);
-        if (c.kind === "thievery" || c.kind === "propaganda") for (const r of RESOURCES) add(`${SPIES[c.kind].name}: ${RESOURCE_LABELS[r]}`, "resourceSpy", { card: c.id, resource: r });
-        if (c.kind === "blackmail") for (const other of s.order.filter((id) => id !== pid && points(s, id) > points(s, pid))) add(`\u0428\u0430\u043D\u0442\u0430\u0436: ${s.players[other].name}`, "blackmail", { card: c.id, target: other });
-        if (c.kind === "pocket") for (const r of nukeTargets(s, pid)) add(`\u041A\u0430\u0440\u043C\u0430\u043D\u043D\u0430\u044F \u0431\u043E\u043C\u0431\u0430: ${nameR(r)}`, "pocket", { card: c.id, region: r.id });
-        if (s.deck.length && (c.kind === "hacking" && p.mutation === "radioactive" || c.kind === "hospital" && p.mutation === "regenerative")) add(`\u0417\u0430\u043C\u0435\u043D\u0438\u0442\u044C: ${SPIES[c.kind].name}`, "replaceSpy", c.id);
+        if (c.kind === "hospital") add(spyName(s, c.kind), "hospital", c.id);
+        if (c.kind === "doubleAgent") add(spyName(s, c.kind), "doubleAgent", c.id);
+        if (c.kind === "thievery" || c.kind === "propaganda") for (const r of RESOURCES) add(`${spyName(s, c.kind)}: ${resLabel(s, r)}`, "resourceSpy", { card: c.id, resource: r });
+        if (c.kind === "blackmail") for (const other of s.order.filter((id) => id !== pid && points(s, id) > points(s, pid))) add(`${tr(s, "\u0428\u0430\u043D\u0442\u0430\u0436", "Blackmail")}: ${s.players[other].name}`, "blackmail", { card: c.id, target: other });
+        if (c.kind === "pocket") for (const r of nukeTargets(s, pid)) add(`${tr(s, "\u041A\u0430\u0440\u043C\u0430\u043D\u043D\u0430\u044F \u0431\u043E\u043C\u0431\u0430", "Pocket Nuke")}: ${nameR(s, r)}`, "pocket", { card: c.id, region: r.id });
+        if (s.deck.length && (c.kind === "hacking" && p.mutation === "radioactive" || c.kind === "hospital" && p.mutation === "regenerative")) add(`${tr(s, "\u0417\u0430\u043C\u0435\u043D\u0438\u0442\u044C", "Replace")}: ${spyName(s, c.kind)}`, "replaceSpy", c.id);
       }
       back();
       return out;
     }
     if (s.phase === "actions") {
-      add("\u041F\u0435\u0440\u0435\u043C\u0435\u0441\u0442\u0438\u0442\u044C / \u0430\u0442\u0430\u043A\u043E\u0432\u0430\u0442\u044C", "menu", "moveTarget");
-      for (const r of owned(s, pid)) for (const h of r.herds.filter((h2) => h2.hp === 1 && !h2.acted)) add(`\u0418\u0441\u0446\u0435\u043B\u0438\u0442\u044C ${h.id} \u0432 \u2116${r.id}`, "heal", h.id);
+      add(tr(s, "\u041F\u0435\u0440\u0435\u043C\u0435\u0441\u0442\u0438\u0442\u044C / \u0430\u0442\u0430\u043A\u043E\u0432\u0430\u0442\u044C", "Move / attack"), "menu", "moveTarget");
+      for (const r of owned(s, pid)) for (const h of r.herds.filter((h2) => h2.hp === 1 && !h2.acted)) add(tr(s, `\u0418\u0441\u0446\u0435\u043B\u0438\u0442\u044C ${h.id} \u0432 \u2116${r.id}`, `Heal ${h.id} in #${r.id}`), "heal", h.id);
     }
-    add("\u0421\u0442\u0440\u043E\u0438\u0442\u044C / \u043A\u0443\u043F\u0438\u0442\u044C \u043A\u0430\u0440\u0442\u044B", "menu", "build");
-    add("\u041E\u0431\u043C\u0435\u043D \u0441 \u0437\u0430\u043F\u0430\u0441\u043E\u043C", "menu", "bank");
-    add("\u041A\u0430\u0440\u0442\u044B \u0448\u043F\u0438\u043E\u043D\u043E\u0432", "menu", "spies");
-    if (p.nukes > p.spentNukes) add("\u042F\u0434\u0435\u0440\u043D\u044B\u0439 \u0443\u0434\u0430\u0440", "menu", "nuke");
-    if (s.phase === "actions") add("\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044F \u2192 \u0440\u0435\u0441\u0443\u0440\u0441\u044B", "resources");
+    add(tr(s, "\u0421\u0442\u0440\u043E\u0438\u0442\u044C / \u043A\u0443\u043F\u0438\u0442\u044C \u043A\u0430\u0440\u0442\u044B", "Build / buy cards"), "menu", "build");
+    add(tr(s, "\u041E\u0431\u043C\u0435\u043D \u0441 \u0437\u0430\u043F\u0430\u0441\u043E\u043C", "Bank trade"), "menu", "bank");
+    add(tr(s, "\u041A\u0430\u0440\u0442\u044B \u0448\u043F\u0438\u043E\u043D\u043E\u0432", "Spy cards"), "menu", "spies");
+    if (p.nukes > p.spentNukes) add(tr(s, "\u042F\u0434\u0435\u0440\u043D\u044B\u0439 \u0443\u0434\u0430\u0440", "Nuclear strike"), "menu", "nuke");
+    if (s.phase === "actions") add(tr(s, "\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044F \u2192 \u0440\u0435\u0441\u0443\u0440\u0441\u044B", "End actions \u2192 resources"), "resources");
     if (s.phase === "discard") {
-      for (const r of RESOURCES) if (p.resources[r]) add(`\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C ${RESOURCE_LABELS[r]}`, "discard", r);
-      if (totalResources(p) <= 7) add("\u0417\u0430\u043A\u043E\u043D\u0447\u0438\u0442\u044C \u0445\u043E\u0434", "endTurn");
+      for (const r of RESOURCES) if (p.resources[r]) add(tr(s, `\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C ${resLabel(s, r)}`, `Discard ${resLabel(s, r)}`), "discard", r);
+      if (totalResources(p) <= 7) add(tr(s, "\u0417\u0430\u043A\u043E\u043D\u0447\u0438\u0442\u044C \u0445\u043E\u0434", "End turn"), "endTurn");
     }
     return out;
   }
@@ -1092,12 +1102,15 @@
 
   // src/games/farmfront/index.ts
   var CLEAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==";
-  var PHASES = { lobby: "\u0421\u0431\u043E\u0440 \u0438\u0433\u0440\u043E\u043A\u043E\u0432", setup: "\u0412\u044B\u0431\u043E\u0440 \u043C\u0443\u0442\u0430\u0446\u0438\u0438 \u0438 \u0440\u0435\u0433\u0438\u043E\u043D\u0430", preparation: "\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430", actions: "\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u044F", resources: "\u041F\u0440\u043E\u0438\u0437\u0432\u043E\u0434\u0441\u0442\u0432\u043E", discard: "\u0417\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u0435 \u0445\u043E\u0434\u0430", finished: "\u041F\u0430\u0440\u0442\u0438\u044F \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430" };
+  var PHASES_RU = { lobby: "\u0421\u0431\u043E\u0440 \u0438\u0433\u0440\u043E\u043A\u043E\u0432", setup: "\u0412\u044B\u0431\u043E\u0440 \u043C\u0443\u0442\u0430\u0446\u0438\u0438 \u0438 \u0440\u0435\u0433\u0438\u043E\u043D\u0430", preparation: "\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430", actions: "\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u044F", resources: "\u041F\u0440\u043E\u0438\u0437\u0432\u043E\u0434\u0441\u0442\u0432\u043E", discard: "\u0417\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u0435 \u0445\u043E\u0434\u0430", finished: "\u041F\u0430\u0440\u0442\u0438\u044F \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430" };
+  var PHASES_EN = { lobby: "Gathering players", setup: "Mutation & region setup", preparation: "Preparation", actions: "Actions", resources: "Production", discard: "End of turn", finished: "Game over" };
+  var phaseLabel = (s, phase) => (s.language === "en" ? PHASES_EN : PHASES_RU)[phase] ?? phase;
+  var resLabel2 = (s, r) => s.language === "en" ? RESOURCE_LABELS_EN[r] : RESOURCE_LABELS[r];
   var title = (value, size = "m") => text(value, { color: INK, weight: "bold", size });
   var small = (value, color = MUTED) => text(value, { color, size: "s" });
   var total = (resources) => RESOURCES.reduce((n, r) => n + resources[r], 0);
   var blank = (width, height = 1) => image("blank", { width: Math.max(1, width), height });
-  var cost = (kind) => RESOURCES.filter((r) => COSTS[kind][r]).map((r) => `${COSTS[kind][r]} ${RESOURCE_LABELS[r].toLowerCase()}`).join(" \xB7 ");
+  var cost = (s, kind) => RESOURCES.filter((r) => COSTS[kind][r]).map((r) => `${COSTS[kind][r]} ${resLabel2(s, r).toLowerCase()}`).join(" \xB7 ");
   function regionTile(s, region2) {
     const owner = region2.owner ? s.players[region2.owner] : null;
     const healthy = region2.herds.filter((h) => h.hp === 2).length;
@@ -1115,7 +1128,7 @@
     ]);
   }
   function board(s) {
-    if (!s.regions.length) return paperPanel(column([title("\u0417\u0415\u041C\u041B\u0418 \u0424\u0415\u0420\u041C", "l"), small("\u041A\u0430\u0440\u0442\u0430 \u043F\u043E\u044F\u0432\u0438\u0442\u0441\u044F \u043F\u043E\u0441\u043B\u0435 \u0441\u0442\u0430\u0440\u0442\u0430")], { align: "center", gap: 8 }), 350, 240);
+    if (!s.regions.length) return paperPanel(column([title(tr(s, "\u0417\u0415\u041C\u041B\u0418 \u0424\u0415\u0420\u041C", "FARMLANDS"), "l"), small(tr(s, "\u041A\u0430\u0440\u0442\u0430 \u043F\u043E\u044F\u0432\u0438\u0442\u0441\u044F \u043F\u043E\u0441\u043B\u0435 \u0441\u0442\u0430\u0440\u0442\u0430", "Map appears after start"))], { align: "center", gap: 8 }), 350, 240);
     const xs = s.regions.map((r) => r.q + r.r / 2), minX = Math.min(...xs), maxX = Math.max(...xs);
     const ys = [...new Set(s.regions.map((r) => r.r))].sort((a, b) => a - b);
     const rows = ys.map((y) => {
@@ -1136,12 +1149,12 @@
   function playerMat(s, pid) {
     const p = s.players[pid], species = SPECIES.find((x) => x.id === p.species);
     return paperPanel(column([
-      row([portraitArt(p.species, 40), column([title(p.name.slice(0, 11), "s"), small(species?.name ?? p.species)], { gap: 2 })], { gap: 6 }),
-      title(`${points(s, pid)} / 10 \u041F\u041E${active(s) === pid ? " \u25C0" : ""}`, "m"),
-      small(`\u0420\u0435\u0441\u0443\u0440\u0441\u044B: ${total(p.resources)} \xB7 \u0448\u043F\u0438\u043E\u043D\u044B: ${p.spies.length}`),
-      small(`\u2622 ${p.nukes} \xB7 \u0437\u0430\u0445\u0432\u0430\u0442\u044B ${p.conquest}`),
-      small(p.mutation ? MUTATIONS[p.mutation]?.name ?? p.mutation : "\u041C\u0443\u0442\u0430\u0446\u0438\u044F \u043D\u0435 \u0432\u044B\u0431\u0440\u0430\u043D\u0430"),
-      small(p.eliminated ? "\u0412\u044B\u0431\u044B\u043B\u0438" : p.connected ? "\u0412 \u0438\u0433\u0440\u0435" : "\u041D\u0435\u0442 \u0441\u0432\u044F\u0437\u0438")
+      row([portraitArt(p.species, 40), column([title(p.name.slice(0, 11), "s"), small(species ? tr(s, species.name, species.en) : p.species)], { gap: 2 })], { gap: 6 }),
+      title(`${points(s, pid)} / 10 ${tr(s, "\u041F\u041E", "VP")}${active(s) === pid ? " \u25C0" : ""}`, "m"),
+      small(tr(s, `\u0420\u0435\u0441\u0443\u0440\u0441\u044B: ${total(p.resources)} \xB7 \u0448\u043F\u0438\u043E\u043D\u044B: ${p.spies.length}`, `Resources: ${total(p.resources)} \xB7 spies: ${p.spies.length}`)),
+      small(tr(s, `\u2622 ${p.nukes} \xB7 \u0437\u0430\u0445\u0432\u0430\u0442\u044B ${p.conquest}`, `\u2622 ${p.nukes} \xB7 conquests ${p.conquest}`)),
+      small(p.mutation ? tr(s, MUTATIONS[p.mutation]?.name ?? p.mutation, MUTATIONS[p.mutation]?.enName ?? p.mutation) : tr(s, "\u041C\u0443\u0442\u0430\u0446\u0438\u044F \u043D\u0435 \u0432\u044B\u0431\u0440\u0430\u043D\u0430", "No mutation chosen")),
+      small(p.eliminated ? tr(s, "\u0412\u044B\u0431\u044B\u043B\u0438", "Eliminated") : p.connected ? tr(s, "\u0412 \u0438\u0433\u0440\u0435", "In game") : tr(s, "\u041D\u0435\u0442 \u0441\u0432\u044F\u0437\u0438", "Disconnected"))
     ], { gap: 4, align: "center" }), 174, 166);
   }
   function bank(s) {
@@ -1153,107 +1166,111 @@
   function publicScene(s) {
     if (s.phase === "lobby") return column([
       text("FARMFRONT", { size: "xl", weight: "bold", color: PAPER }),
-      text(`\u0417\u0430 \u0441\u0442\u043E\u043B\u043E\u043C: ${s.order.length} / 4 \xB7 \u0431\u043E\u0442\u043E\u0432: ${s.botIds.length}`, { size: "l", color: PAPER }),
-      text("\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u0435\u0441\u044C \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u043E\u043C, \u0434\u043E\u0431\u0430\u0432\u044C\u0442\u0435 \u0431\u043E\u0442\u043E\u0432 \u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041D\u0430\u0447\u0430\u0442\u044C\xBB.", { color: PAPER }),
+      text(tr(s, `\u0417\u0430 \u0441\u0442\u043E\u043B\u043E\u043C: ${s.order.length} / 4 \xB7 \u0431\u043E\u0442\u043E\u0432: ${s.botIds.length}`, `At table: ${s.order.length} / 4 \xB7 bots: ${s.botIds.length}`), { size: "l", color: PAPER }),
+      text(tr(s, "\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u0435\u0441\u044C \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u043E\u043C, \u0434\u043E\u0431\u0430\u0432\u044C\u0442\u0435 \u0431\u043E\u0442\u043E\u0432 \u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041D\u0430\u0447\u0430\u0442\u044C\xBB.", "Join by phone, add bots and press Start."), { color: PAPER }),
       row(s.order.map((pid) => playerMat(s, pid)), { gap: 12, align: "center" }),
       row([
-        button("\uFF0B \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0431\u043E\u0442\u0430", "fr-add-bot", { disabled: s.order.length === 0 || s.order.length >= 4 }),
-        button("\u041D\u0430\u0447\u0430\u0442\u044C \u043F\u0430\u0440\u0442\u0438\u044E", "start", { disabled: s.order.length < 3 })
+        button(tr(s, "\uFF0B \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0431\u043E\u0442\u0430", "\uFF0B Add bot"), "fr-add-bot", { disabled: s.order.length === 0 || s.order.length >= 4 }),
+        button(tr(s, "\u041D\u0430\u0447\u0430\u0442\u044C \u043F\u0430\u0440\u0442\u0438\u044E", "Start game"), "start", { disabled: s.order.length < 3 })
       ], { gap: 16, align: "center" }),
-      text(s.order.length === 0 ? "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u0445\u043E\u0442\u044F \u0431\u044B \u043E\u0434\u0438\u043D \u0442\u0435\u043B\u0435\u0444\u043E\u043D." : "\u0414\u043B\u044F \u043F\u0430\u0440\u0442\u0438\u0438 \u043D\u0443\u0436\u043D\u044B 3\u20134 \u0443\u0447\u0430\u0441\u0442\u043D\u0438\u043A\u0430: \u043B\u044E\u0434\u0438 \u0438 \u0431\u043E\u0442\u044B.", { size: "s", color: PAPER })
+      text(s.order.length === 0 ? tr(s, "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u0445\u043E\u0442\u044F \u0431\u044B \u043E\u0434\u0438\u043D \u0442\u0435\u043B\u0435\u0444\u043E\u043D.", "Connect at least one phone first.") : tr(s, "\u0414\u043B\u044F \u043F\u0430\u0440\u0442\u0438\u0438 \u043D\u0443\u0436\u043D\u044B 3\u20134 \u0443\u0447\u0430\u0441\u0442\u043D\u0438\u043A\u0430: \u043B\u044E\u0434\u0438 \u0438 \u0431\u043E\u0442\u044B.", "3\u20134 players needed: humans and bots."), { size: "s", color: PAPER })
     ], { gap: 20, align: "center" });
     const current = active(s), leader = current ? s.players[current]?.name : "";
-    const status = s.winner ? `\u041F\u043E\u0431\u0435\u0434\u0430: ${s.players[s.winner]?.name ?? s.winner}` : s.combat ? `\u0411\u043E\u0439 \u0437\u0430 \u0440\u0435\u0433\u0438\u043E\u043D ${s.combat.region} \xB7 ${s.players[s.combat.attacker].name}` : s.nuke ? `\u042F\u0434\u0435\u0440\u043D\u044B\u0439 \u0443\u0434\u0430\u0440 \xB7 \u0440\u0435\u0433\u0438\u043E\u043D ${s.nuke.region}` : `${PHASES[s.phase]}${leader ? ` \xB7 ${leader}` : ""}`;
+    const status = s.winner ? tr(s, `\u041F\u043E\u0431\u0435\u0434\u0430: ${s.players[s.winner]?.name ?? s.winner}`, `Winner: ${s.players[s.winner]?.name ?? s.winner}`) : s.combat ? tr(s, `\u0411\u043E\u0439 \u0437\u0430 \u0440\u0435\u0433\u0438\u043E\u043D ${s.combat.region} \xB7 ${s.players[s.combat.attacker].name}`, `Battle for region ${s.combat.region} \xB7 ${s.players[s.combat.attacker].name}`) : s.nuke ? tr(s, `\u042F\u0434\u0435\u0440\u043D\u044B\u0439 \u0443\u0434\u0430\u0440 \xB7 \u0440\u0435\u0433\u0438\u043E\u043D ${s.nuke.region}`, `Nuclear strike \xB7 region ${s.nuke.region}`) : `${phaseLabel(s, s.phase)}${leader ? ` \xB7 ${leader}` : ""}`;
     const left = s.order.filter((_, i) => i % 2 === 0), right = s.order.filter((_, i) => i % 2 === 1);
     const battle = s.combat ? s.regions.find((r) => r.id === s.combat.region) : void 0;
-    const battleText = battle && s.combat ? `${s.players[s.combat.attacker].name}: ${battle.herds.filter((h) => h.owner === s.combat.attacker).length} \u0441\u0442\u0430\u0434
-${s.combat.defender ? s.players[s.combat.defender].name : "\u041B\u044E\u0434\u0438"}: ${battle.herds.filter((h) => h.owner !== s.combat.attacker).length + battle.humans} \u0431\u043E\u0439\u0446\u043E\u0432` : s.dice.filter((d) => !d.includes(":")).map((d) => RESOURCE_LABELS[d] ?? d).join(" + ");
+    const battleText = battle && s.combat ? `${s.players[s.combat.attacker].name}: ${battle.herds.filter((h) => h.owner === s.combat.attacker).length} ${tr(s, "\u0441\u0442\u0430\u0434", "herds")}
+${s.combat.defender ? s.players[s.combat.defender].name : tr(s, "\u041B\u044E\u0434\u0438", "Humans")}: ${battle.herds.filter((h) => h.owner !== s.combat.attacker).length + battle.humans} ${tr(s, "\u0431\u043E\u0439\u0446\u043E\u0432", "fighters")}` : s.dice.filter((d) => !d.includes(":")).map((d) => RESOURCE_LABELS_EN[d] || RESOURCE_LABELS[d] ? resLabel2(s, d) : d).join(" + ");
     const center = column([bank(s), board(s), ...battleText ? [paperPanel(small(battleText, INK), 310, 42)] : []], { gap: 8, align: "center" });
-    const deck = paperPanel(row([spyArt(36), column([title(`\u0428\u043F\u0438\u043E\u043D\u044B: ${s.deck.length}`, "s"), small(`\u0421\u0431\u0440\u043E\u0441: ${s.discard.length}`)], { gap: 2 })], { gap: 6 }), 174, 54);
-    const award = paperPanel(row([surface(2, 40, 40), column([title("NUKIEST \xB7 1 \u041F\u041E", "s"), small(s.nukiest ? s.players[s.nukiest].name.slice(0, 14) : "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u0430")], { gap: 2 })], { gap: 4 }), 174, 54);
+    const deck = paperPanel(row([spyArt(36), column([title(tr(s, `\u0428\u043F\u0438\u043E\u043D\u044B: ${s.deck.length}`, `Spies: ${s.deck.length}`), "s"), small(tr(s, `\u0421\u0431\u0440\u043E\u0441: ${s.discard.length}`, `Discard: ${s.discard.length}`))], { gap: 2 })], { gap: 6 }), 174, 54);
+    const award = paperPanel(row([surface(2, 40, 40), column([title(tr(s, "NUKIEST \xB7 1 \u041F\u041E", "NUKIEST \xB7 1 VP"), "s"), small(s.nukiest ? s.players[s.nukiest].name.slice(0, 14) : tr(s, "\u041D\u0430\u0433\u0440\u0430\u0434\u0430 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u0430", "Unclaimed"))], { gap: 2 })], { gap: 4 }), 174, 54);
     const layout = row([column([...left.map((pid) => playerMat(s, pid)), deck], { gap: 8 }), center, column([...right.map((pid) => playerMat(s, pid)), award], { gap: 8 })], { gap: 12, align: "center" });
     return column([
       stack([surface(3, 780, 50), title("FARMFRONT", "xl")]),
       paperPanel(title(status, "m"), 780, 34),
       stack([surface(0, 780, 430), layout]),
       paperPanel(column([
-        small("\u2302 \u0410\u043C\u0431\u0430\u0440 \xB7 \u25A3 \u0410\u0440\u0441\u0435\u043D\u0430\u043B \xB7 \u0441\u0442\u0430\u0434\u0430: \u0437\u0434\u043E\u0440\u043E\u0432\u044B\u0435/\u0440\u0430\u043D\u0435\u043D\u044B\u0435 \xB7 \u265F? \u041B\u044E\u0434\u0438 \xB7 ! \u0411\u0435\u0441\u043F\u043E\u0440\u044F\u0434\u043A\u0438"),
-        small((s.log.at(-1) ?? "\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u0435 3\u20134 \u0438\u0433\u0440\u043E\u043A\u043E\u0432. \u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u2014 \u043D\u0430 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0430\u0445.").slice(0, 106))
+        small(tr(s, "\u2302 \u0410\u043C\u0431\u0430\u0440 \xB7 \u25A3 \u0410\u0440\u0441\u0435\u043D\u0430\u043B \xB7 \u0441\u0442\u0430\u0434\u0430: \u0437\u0434\u043E\u0440\u043E\u0432\u044B\u0435/\u0440\u0430\u043D\u0435\u043D\u044B\u0435 \xB7 \u265F? \u041B\u044E\u0434\u0438 \xB7 ! \u0411\u0435\u0441\u043F\u043E\u0440\u044F\u0434\u043A\u0438", "\u2302 Barn \xB7 \u25A3 Armory \xB7 herds: healthy/wounded \xB7 \u265F? Humans \xB7 ! Turmoil")),
+        small((s.log.at(-1) ?? tr(s, "\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u0435 3\u20134 \u0438\u0433\u0440\u043E\u043A\u043E\u0432. \u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u2014 \u043D\u0430 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0430\u0445.", "Connect 3\u20134 players. Controls are on phones.")).slice(0, 106))
       ], { gap: 2, align: "center" }), 780, 48)
     ], { gap: 4, align: "center" });
   }
-  function detailedCard(kind, key, note2 = "") {
+  function detailedCard(s, kind, key, note2 = "") {
     const card = kind === "spy" ? SPIES[key] : MUTATIONS[key];
-    if (!card) return small("\u041D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u0430\u044F \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0430");
+    if (!card) return small(tr(s, "\u041D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u0430\u044F \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0430", "Unknown card"));
     return paperPanel(column([
-      title(card.name, "m"),
+      title(tr(s, card.name, card.enName), "m"),
       cardArt(kind, key, 100),
-      small(kind === "spy" ? "\u0428\u041F\u0418\u041E\u041D" : "\u041C\u0423\u0422\u0410\u0426\u0418\u042F"),
+      small(tr(s, kind === "spy" ? "\u0428\u041F\u0418\u041E\u041D" : "\u041C\u0423\u0422\u0410\u0426\u0418\u042F", kind === "spy" ? "SPY" : "MUTATION")),
       ...note2 ? [small(note2)] : [],
-      text(card.text, { color: INK, size: "m" })
+      text(tr(s, card.text, card.enText), { color: INK, size: "m" })
     ], { gap: 8, align: "center" }), 306, 240);
   }
-  function help() {
+  function help(s) {
     const heading = (value) => text(value, { color: PAPER, weight: "bold", size: "m" });
     const body = (value) => text(value, { color: PAPER, size: "m" });
     return column([
-      heading("\u041F\u0410\u041C\u042F\u0422\u041A\u0410 \u0424\u0415\u0420\u041C\u0415\u0420\u0410"),
-      body("\u041F\u043E\u0431\u0435\u0434\u0430: \u043F\u0435\u0440\u0432\u044B\u043C \u043D\u0430\u0431\u0440\u0430\u0442\u044C 10 \u041F\u041E."),
-      body("\u0410\u043C\u0431\u0430\u0440: 1 \u041F\u041E \xB7 \u0430\u0440\u0441\u0435\u043D\u0430\u043B: 2 \u041F\u041E \xB7 \u0417\u0430\u0445\u0432\u0430\u0442: 1 \u041F\u041E \xB7 Nukiest: 1 \u041F\u041E \xB7 \u041E\u0441\u043E\u0431\u044B\u0435 \u0448\u043F\u0438\u043E\u043D\u044B: \u0442\u0430\u0439\u043D\u044B\u0435 \u041F\u041E"),
-      heading("\u0425\u041E\u0414"),
-      body("1. \u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430: \u043D\u043E\u0432\u044B\u0435 \u0441\u0442\u0430\u0434\u0430, \u0441\u043D\u044F\u0442\u0438\u0435 \u0431\u0435\u0441\u043F\u043E\u0440\u044F\u0434\u043A\u043E\u0432."),
-      body("2. \u0414\u0435\u0439\u0441\u0442\u0432\u0438\u044F: \u0434\u0432\u0438\u0436\u0435\u043D\u0438\u0435, \u043B\u0435\u0447\u0435\u043D\u0438\u0435 \u0438 \u0441\u0440\u0430\u0436\u0435\u043D\u0438\u044F."),
-      body("3. \u0420\u0435\u0441\u0443\u0440\u0441\u044B: \u0434\u0432\u0430 \u043A\u0443\u0431\u0438\u043A\u0430, \u0434\u043E\u0445\u043E\u0434 \u0432\u0441\u0435\u0445 \u0438\u0433\u0440\u043E\u043A\u043E\u0432."),
-      body("4. \u0421\u0431\u0440\u043E\u0441: \u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u043D\u0435 \u0431\u043E\u043B\u044C\u0448\u0435 7 \u0440\u0435\u0441\u0443\u0440\u0441\u043E\u0432."),
-      ...["barn", "armory", "spy", "nuke"].map((kind, i) => column([heading(["\u0410\u041C\u0411\u0410\u0420", "\u0410\u0420\u0421\u0415\u041D\u0410\u041B", "\u0428\u041F\u0418\u041E\u041D", "\u042F\u0414\u0415\u0420\u041D\u042B\u0419 \u0417\u0410\u0420\u042F\u0414"][i]), body(cost(kind))], { gap: 6 })),
-      heading("\u0412\u0410\u0416\u041D\u041E"),
-      body("\u0421\u0442\u0430\u0434\u043E: 2 \u0437\u0434\u043E\u0440\u043E\u0432\u044C\u044F. \u0414\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u2014 \u0434\u0432\u0438\u0433\u0430\u0442\u044C\u0441\u044F \u0438\u043B\u0438 \u043B\u0435\u0447\u0438\u0442\u044C\u0441\u044F. \u041E\u0434\u0438\u043D \u0440\u0435\u0433\u0438\u043E\u043D \u043D\u0435\u043B\u044C\u0437\u044F \u0430\u0442\u0430\u043A\u043E\u0432\u0430\u0442\u044C \u0434\u0432\u0430\u0436\u0434\u044B \u0437\u0430 \u0445\u043E\u0434."),
-      body("\u0410\u0440\u0441\u0435\u043D\u0430\u043B: +1 \u0443\u0440\u043E\u043D \u0432 \u043A\u0430\u0436\u0434\u043E\u043C \u0440\u0430\u0443\u043D\u0434\u0435. \u042F\u0434\u0435\u0440\u043D\u044B\u0439 \u0443\u0434\u0430\u0440: 1 \u0443\u0440\u043E\u043D \u043A\u0430\u0436\u0434\u043E\u043C\u0443 \u0441\u0442\u0430\u0434\u0443. \u0417\u0430\u0449\u0438\u0442\u043D\u0438\u043A \u043C\u043E\u0436\u0435\u0442 \u043E\u0442\u0432\u0435\u0442\u0438\u0442\u044C \u044F\u0434\u0435\u0440\u043D\u044B\u043C \u0443\u0434\u0430\u0440\u043E\u043C."),
-      body("\u041E\u0431\u043C\u0435\u043D \u0441 \u0431\u0430\u043D\u043A\u043E\u043C: 3 \u043E\u0434\u0438\u043D\u0430\u043A\u043E\u0432\u044B\u0445 \u2192 1. \u041E\u0431\u043C\u0435\u043D \u043C\u0435\u0436\u0434\u0443 \u0438\u0433\u0440\u043E\u043A\u0430\u043C\u0438: \u0432\u043D\u0435 \u0441\u0432\u043E\u0435\u0433\u043E \u0445\u043E\u0434\u0430. \u0428\u043F\u0438\u043E\u043D\u043E\u0432 \u043D\u0435\u043B\u044C\u0437\u044F \u043F\u0435\u0440\u0435\u0434\u0430\u0432\u0430\u0442\u044C."),
-      body("\u0426\u0438\u0444\u0440\u043E\u0432\u0430\u044F \u0430\u0434\u0430\u043F\u0442\u0430\u0446\u0438\u044F \u043D\u0430 3\u20134 \u0438\u0433\u0440\u043E\u043A\u043E\u0432. \u0424\u0438\u043A\u0441\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u0430\u044F \u043A\u0430\u0440\u0442\u0430 \u043E\u0442\u043B\u0438\u0447\u0430\u0435\u0442\u0441\u044F \u043E\u0442 \u043A\u0430\u0440\u0442 \u043F\u0435\u0447\u0430\u0442\u043D\u043E\u0433\u043E \u0438\u0437\u0434\u0430\u043D\u0438\u044F. \u0418\u043B\u043B\u044E\u0441\u0442\u0440\u0430\u0446\u0438\u0438 \u0441\u043E\u0437\u0434\u0430\u043D\u044B \u043F\u043E \u0441\u043E\u0433\u043B\u0430\u0441\u043E\u0432\u0430\u043D\u043D\u043E\u043C\u0443 \u0434\u0438\u0437\u0430\u0439\u043D\u0443.")
+      heading(tr(s, "\u041F\u0410\u041C\u042F\u0422\u041A\u0410 \u0424\u0415\u0420\u041C\u0415\u0420\u0410", "FARMER\u2019S GUIDE")),
+      body(tr(s, "\u041F\u043E\u0431\u0435\u0434\u0430: \u043F\u0435\u0440\u0432\u044B\u043C \u043D\u0430\u0431\u0440\u0430\u0442\u044C 10 \u041F\u041E.", "Victory: first to reach 10 VP.")),
+      body(tr(s, "\u0410\u043C\u0431\u0430\u0440: 1 \u041F\u041E \xB7 \u0430\u0440\u0441\u0435\u043D\u0430\u043B: 2 \u041F\u041E \xB7 \u0417\u0430\u0445\u0432\u0430\u0442: 1 \u041F\u041E \xB7 Nukiest: 1 \u041F\u041E \xB7 \u041E\u0441\u043E\u0431\u044B\u0435 \u0448\u043F\u0438\u043E\u043D\u044B: \u0442\u0430\u0439\u043D\u044B\u0435 \u041F\u041E", "Barn: 1 VP \xB7 Armory: 2 VP \xB7 Conquest: 1 VP \xB7 Nukiest: 1 VP \xB7 Special spies: secret VP")),
+      heading(tr(s, "\u0425\u041E\u0414", "TURN")),
+      body(tr(s, "1. \u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430: \u043D\u043E\u0432\u044B\u0435 \u0441\u0442\u0430\u0434\u0430, \u0441\u043D\u044F\u0442\u0438\u0435 \u0431\u0435\u0441\u043F\u043E\u0440\u044F\u0434\u043A\u043E\u0432.", "1. Preparation: spawn herds, clear turmoil.")),
+      body(tr(s, "2. \u0414\u0435\u0439\u0441\u0442\u0432\u0438\u044F: \u0434\u0432\u0438\u0436\u0435\u043D\u0438\u0435, \u043B\u0435\u0447\u0435\u043D\u0438\u0435 \u0438 \u0441\u0440\u0430\u0436\u0435\u043D\u0438\u044F.", "2. Actions: move, heal, and battle.")),
+      body(tr(s, "3. \u0420\u0435\u0441\u0443\u0440\u0441\u044B: \u0434\u0432\u0430 \u043A\u0443\u0431\u0438\u043A\u0430, \u0434\u043E\u0445\u043E\u0434 \u0432\u0441\u0435\u0445 \u0438\u0433\u0440\u043E\u043A\u043E\u0432.", "3. Resources: two dice, income for all players.")),
+      body(tr(s, "4. \u0421\u0431\u0440\u043E\u0441: \u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u043D\u0435 \u0431\u043E\u043B\u044C\u0448\u0435 7 \u0440\u0435\u0441\u0443\u0440\u0441\u043E\u0432.", "4. Discard: keep at most 7 resources.")),
+      ...["barn", "armory", "spy", "nuke"].map((kind, i) => column([heading(tr(s, ["\u0410\u041C\u0411\u0410\u0420", "\u0410\u0420\u0421\u0415\u041D\u0410\u041B", "\u0428\u041F\u0418\u041E\u041D", "\u042F\u0414\u0415\u0420\u041D\u042B\u0419 \u0417\u0410\u0420\u042F\u0414"][i], ["BARN", "ARMORY", "SPY", "NUCLEAR WARHEAD"][i])), body(cost(s, kind))], { gap: 6 })),
+      heading(tr(s, "\u0412\u0410\u0416\u041D\u041E", "IMPORTANT")),
+      body(tr(s, "\u0421\u0442\u0430\u0434\u043E: 2 \u0437\u0434\u043E\u0440\u043E\u0432\u044C\u044F. \u0414\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u2014 \u0434\u0432\u0438\u0433\u0430\u0442\u044C\u0441\u044F \u0438\u043B\u0438 \u043B\u0435\u0447\u0438\u0442\u044C\u0441\u044F. \u041E\u0434\u0438\u043D \u0440\u0435\u0433\u0438\u043E\u043D \u043D\u0435\u043B\u044C\u0437\u044F \u0430\u0442\u0430\u043A\u043E\u0432\u0430\u0442\u044C \u0434\u0432\u0430\u0436\u0434\u044B \u0437\u0430 \u0445\u043E\u0434.", "Herd: 2 HP. One action: move or heal. A region cannot be attacked twice in one turn.")),
+      body(tr(s, "\u0410\u0440\u0441\u0435\u043D\u0430\u043B: +1 \u0443\u0440\u043E\u043D \u0432 \u043A\u0430\u0436\u0434\u043E\u043C \u0440\u0430\u0443\u043D\u0434\u0435. \u042F\u0434\u0435\u0440\u043D\u044B\u0439 \u0443\u0434\u0430\u0440: 1 \u0443\u0440\u043E\u043D \u043A\u0430\u0436\u0434\u043E\u043C\u0443 \u0441\u0442\u0430\u0434\u0443. \u0417\u0430\u0449\u0438\u0442\u043D\u0438\u043A \u043C\u043E\u0436\u0435\u0442 \u043E\u0442\u0432\u0435\u0442\u0438\u0442\u044C \u044F\u0434\u0435\u0440\u043D\u044B\u043C \u0443\u0434\u0430\u0440\u043E\u043C.", "Armory: +1 damage per round. Nuclear strike: 1 damage to each herd. Defender may retaliate with a nuke.")),
+      body(tr(s, "\u041E\u0431\u043C\u0435\u043D \u0441 \u0431\u0430\u043D\u043A\u043E\u043C: 3 \u043E\u0434\u0438\u043D\u0430\u043A\u043E\u0432\u044B\u0445 \u2192 1. \u041E\u0431\u043C\u0435\u043D \u043C\u0435\u0436\u0434\u0443 \u0438\u0433\u0440\u043E\u043A\u0430\u043C\u0438: \u0432\u043D\u0435 \u0441\u0432\u043E\u0435\u0433\u043E \u0445\u043E\u0434\u0430. \u0428\u043F\u0438\u043E\u043D\u043E\u0432 \u043D\u0435\u043B\u044C\u0437\u044F \u043F\u0435\u0440\u0435\u0434\u0430\u0432\u0430\u0442\u044C.", "Bank trade: 3 matching \u2192 1. Player trade: off-turn only. Spies cannot be traded.")),
+      body(tr(s, "\u0426\u0438\u0444\u0440\u043E\u0432\u0430\u044F \u0430\u0434\u0430\u043F\u0442\u0430\u0446\u0438\u044F \u043D\u0430 3\u20134 \u0438\u0433\u0440\u043E\u043A\u043E\u0432. \u0424\u0438\u043A\u0441\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u0430\u044F \u043A\u0430\u0440\u0442\u0430 \u043E\u0442\u043B\u0438\u0447\u0430\u0435\u0442\u0441\u044F \u043E\u0442 \u043A\u0430\u0440\u0442 \u043F\u0435\u0447\u0430\u0442\u043D\u043E\u0433\u043E \u0438\u0437\u0434\u0430\u043D\u0438\u044F. \u0418\u043B\u043B\u044E\u0441\u0442\u0440\u0430\u0446\u0438\u0438 \u0441\u043E\u0437\u0434\u0430\u043D\u044B \u043F\u043E \u0441\u043E\u0433\u043B\u0430\u0441\u043E\u0432\u0430\u043D\u043D\u043E\u043C\u0443 \u0434\u0438\u0437\u0430\u0439\u043D\u0443.", "Digital adaptation for 3\u20134 players. Fixed map differs from the printed edition. Illustrations follow the agreed design."))
     ], { gap: 14 });
   }
-  function gallery() {
+  function gallery(s) {
     const entries = [...Object.keys(SPIES).map((key) => ({ kind: "spy", key })), ...Object.keys(MUTATIONS).map((key) => ({ kind: "mutation", key }))];
     return column([
-      text("\u041A\u0410\u0420\u0422\u041E\u0427\u041A\u0418 \u0418\u0413\u0420\u042B", { color: PAPER, weight: "bold" }),
-      cardDeck(entries.map(({ kind, key }) => detailedCard(kind, key, kind === "spy" ? `\u0412 \u043A\u043E\u043B\u043E\u0434\u0435: ${SPIES[key].count}` : "\u041F\u043E\u0441\u0442\u043E\u044F\u043D\u043D\u0430\u044F \u0441\u043F\u043E\u0441\u043E\u0431\u043D\u043E\u0441\u0442\u044C")), "fr-gallery")
+      text(tr(s, "\u041A\u0410\u0420\u0422\u041E\u0427\u041A\u0418 \u0418\u0413\u0420\u042B", "GAME CARDS"), { color: PAPER, weight: "bold" }),
+      cardDeck(entries.map(({ kind, key }) => detailedCard(s, kind, key, kind === "spy" ? tr(s, `\u0412 \u043A\u043E\u043B\u043E\u0434\u0435: ${SPIES[key].count}`, `In deck: ${SPIES[key].count}`) : tr(s, "\u041F\u043E\u0441\u0442\u043E\u044F\u043D\u043D\u0430\u044F \u0441\u043F\u043E\u0441\u043E\u0431\u043D\u043E\u0441\u0442\u044C", "Passive ability"))), "fr-gallery")
     ], { gap: 6, align: "center" });
   }
   function phone(s, pid) {
     const p = s.players[pid];
-    if (!p) return text("\u041C\u0435\u0441\u0442\u0430 \u0437\u0430\u043D\u044F\u0442\u044B. \u0414\u043E\u0436\u0434\u0438\u0442\u0435\u0441\u044C \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0439 \u043F\u0430\u0440\u0442\u0438\u0438.");
+    if (!p) return text(tr(s, "\u041C\u0435\u0441\u0442\u0430 \u0437\u0430\u043D\u044F\u0442\u044B. \u0414\u043E\u0436\u0434\u0438\u0442\u0435\u0441\u044C \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0439 \u043F\u0430\u0440\u0442\u0438\u0438.", "Seats are full. Wait for the next game."), { key: `language:${s.language}` });
     const view = s.views[pid] ?? { page: 0, tab: "game" };
     const nav = row([
-      ["game", "\u0418\u0433\u0440\u0430"],
-      ["cards", "\u041A\u0430\u0440\u0442\u044B"],
-      ["help", "\u041F\u0440\u0430\u0432\u0438\u043B\u0430"]
+      ["game", tr(s, "\u0418\u0433\u0440\u0430", "Game")],
+      ["cards", tr(s, "\u041A\u0430\u0440\u0442\u044B", "Cards")],
+      ["help", tr(s, "\u041F\u0440\u0430\u0432\u0438\u043B\u0430", "Rules")]
     ].map(([tab, label]) => button(label, "fr-tab", {
       payload: tab,
       variant: view.tab === tab ? "primary" : "ghost"
     })), { gap: 5, align: "center" });
-    const heading = paperPanel(row([portraitArt(p.species, 50), column([title(p.name.slice(0, 20)), small(`${points(s, pid, true)} / 10 \u041F\u041E \xB7 ${PHASES[s.phase]}`)], { gap: 4 })], { gap: 10 }), 306, 70);
-    if (view.tab !== "game") return column([nav, view.tab === "help" ? help() : gallery()], { gap: 10, align: "center" });
-    const resources = [RESOURCES.slice(0, 3), RESOURCES.slice(3)].map((rs) => row(rs.map((r) => paperPanel(column([resourceArt(r, 55), title(String(p.resources[r]), "m"), small(RESOURCE_LABELS[r])], { gap: 2, align: "center" }), 94, 110)), { gap: 7, align: "center" }));
+    const heading = paperPanel(row([portraitArt(p.species, 50), column([title(p.name.slice(0, 20)), small(`${points(s, pid, true)} / 10 ${tr(s, "\u041F\u041E", "VP")} \xB7 ${phaseLabel(s, s.phase)}`)], { gap: 4 })], { gap: 10 }), 306, 70);
+    if (view.tab !== "game") return column([nav, view.tab === "help" ? help(s) : gallery(s)], { gap: 10, align: "center", key: `language:${s.language}` });
+    const resources = [RESOURCES.slice(0, 3), RESOURCES.slice(3)].map((rs) => row(rs.map((r) => paperPanel(column([resourceArt(r, 55), title(String(p.resources[r]), "m"), small(resLabel2(s, r))], { gap: 2, align: "center" }), 94, 110)), { gap: 7, align: "center" }));
     const controls = possibleActions(s, pid).map((a) => button(a.label, a.type, { payload: a.payload, disabled: a.disabled, variant: /nuke|attack/.test(a.type) ? "danger" : "primary" }));
-    const dice = s.dice.map((value) => value.replaceAll("blank", "\xB7").replaceAll("farmer", "\u265F").replaceAll("gun", "\u2694").replace(/wood|brick|wheat|plutonium|weapons/g, (key) => RESOURCE_LABELS[key]));
-    const humanIntel = p.mutation === "adorable" ? s.regions.filter((r) => r.owner === pid && r.humans > 0).map((r) => `\u0420\u0435\u0433\u0438\u043E\u043D ${r.id}: ${r.humans} \u0447\u0435\u043B.`) : [];
+    const dice = s.dice.map((value) => value.replaceAll("blank", "\xB7").replaceAll("farmer", "\u265F").replaceAll("gun", "\u2694").replace(/wood|brick|wheat|plutonium|weapons/g, (key) => resLabel2(s, key)));
+    const humanIntel = p.mutation === "adorable" ? s.regions.filter((r) => r.owner === pid && r.humans > 0).map((r) => tr(s, `\u0420\u0435\u0433\u0438\u043E\u043D ${r.id}: ${r.humans} \u0447\u0435\u043B.`, `Region ${r.id}: ${r.humans} humans`)) : [];
+    const langToggle = row([
+      button("\u0420\u0443\u0441\u0441\u043A\u0438\u0439", "language", { payload: "ru", variant: s.language === "ru" ? "primary" : "ghost" }),
+      button("English", "language", { payload: "en", variant: s.language === "en" ? "primary" : "ghost" })
+    ], { gap: 8, align: "center" });
     return column([
       heading,
       nav,
-      ...s.winner ? [paperPanel(title(`\u041F\u043E\u0431\u0435\u0434\u0438\u043B: ${s.players[s.winner]?.name}`, "l"), 306, 54)] : [],
-      ...s.phase === "lobby" ? [paperPanel(column([title("\u0421\u041E\u0411\u0415\u0420\u0418\u0422\u0415 3\u20134 \u0418\u0413\u0420\u041E\u041A\u041E\u0412"), small(`${s.order.length} \u0437\u0430 \u0441\u0442\u043E\u043B\u043E\u043C. \u041D\u0430\u0447\u0438\u043D\u0430\u0435\u0442 \u0441\u043E\u0437\u0434\u0430\u0442\u0435\u043B\u044C.`)], { gap: 7, align: "center" }), 306, 74)] : [],
+      ...s.winner ? [paperPanel(title(tr(s, `\u041F\u043E\u0431\u0435\u0434\u0438\u043B: ${s.players[s.winner]?.name}`, `Winner: ${s.players[s.winner]?.name}`), "l"), 306, 54)] : [],
+      ...s.phase === "lobby" ? [paperPanel(column([title(tr(s, "\u0421\u041E\u0411\u0415\u0420\u0418\u0422\u0415 3\u20134 \u0418\u0413\u0420\u041E\u041A\u041E\u0412", "GATHER 3\u20134 PLAYERS")), small(tr(s, `${s.order.length} \u0437\u0430 \u0441\u0442\u043E\u043B\u043E\u043C. \u041D\u0430\u0447\u0438\u043D\u0430\u0435\u0442 \u0441\u043E\u0437\u0434\u0430\u0442\u0435\u043B\u044C.`, `${s.order.length} at table. Host starts.`))], { gap: 7, align: "center" }), 306, 74), langToggle] : [],
       ...resources,
-      ...dice.length ? [paperPanel(column([title("\u041F\u041E\u0421\u041B\u0415\u0414\u041D\u0418\u0415 \u041A\u0423\u0411\u0418\u041A\u0418", "s"), ...dice.map((value) => small(value, INK))], { gap: 5, align: "center" }), 306, 64)] : [],
-      ...humanIntel.length ? [paperPanel(column([title("\u0412\u0410\u0428\u0418 \u0421\u041E\u042E\u0417\u041D\u0418\u041A\u0418", "s"), ...humanIntel.map((value) => small(value))], { gap: 4, align: "center" }), 306, 64)] : [],
-      ...controls.length ? [text("\u0412\u0410\u0428\u0418 \u0414\u0415\u0419\u0421\u0422\u0412\u0418\u042F", { weight: "bold", color: PAPER }), ...controls] : [text("\u0414\u043E\u0436\u0434\u0438\u0442\u0435\u0441\u044C \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044F \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u0438\u0433\u0440\u043E\u043A\u0430.", { color: PAPER })],
+      ...dice.length ? [paperPanel(column([title(tr(s, "\u041F\u041E\u0421\u041B\u0415\u0414\u041D\u0418\u0415 \u041A\u0423\u0411\u0418\u041A\u0418", "LAST DICE"), "s"), ...dice.map((value) => small(value, INK))], { gap: 5, align: "center" }), 306, 64)] : [],
+      ...humanIntel.length ? [paperPanel(column([title(tr(s, "\u0412\u0410\u0428\u0418 \u0421\u041E\u042E\u0417\u041D\u0418\u041A\u0418", "YOUR ALLIES"), "s"), ...humanIntel.map((value) => small(value))], { gap: 4, align: "center" }), 306, 64)] : [],
+      ...controls.length ? [text(tr(s, "\u0412\u0410\u0428\u0418 \u0414\u0415\u0419\u0421\u0422\u0412\u0418\u042F", "YOUR ACTIONS"), { weight: "bold", color: PAPER }), ...controls] : [text(tr(s, "\u0414\u043E\u0436\u0434\u0438\u0442\u0435\u0441\u044C \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044F \u0434\u0440\u0443\u0433\u043E\u0433\u043E \u0438\u0433\u0440\u043E\u043A\u0430.", "Wait for another player\u2019s action."), { color: PAPER })],
       cardDeck([
-        ...p.mutation ? [detailedCard("mutation", p.mutation)] : [],
-        ...!p.mutation ? p.mutationChoices.map((key) => detailedCard("mutation", key, "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u043E\u0439 \u0432\u044B\u0448\u0435")) : [],
-        ...p.spies.map((card) => detailedCard("spy", card.kind, SPIES[card.kind]?.vp ? "\u0422\u0430\u0439\u043D\u043E\u0435 \u043F\u043E\u0431\u0435\u0434\u043D\u043E\u0435 \u043E\u0447\u043A\u043E" : card.bought === s.turnNumber ? "\u041A\u0443\u043F\u043B\u0435\u043D\u0430 \u0432 \u044D\u0442\u043E\u0442 \u0445\u043E\u0434" : "\u0413\u043E\u0442\u043E\u0432\u0430 \u043A \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u044E"))
+        ...p.mutation ? [detailedCard(s, "mutation", p.mutation)] : [],
+        ...!p.mutation ? p.mutationChoices.map((key) => detailedCard(s, "mutation", key, tr(s, "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u043E\u0439 \u0432\u044B\u0448\u0435", "Choose with a button above"))) : [],
+        ...p.spies.map((card) => detailedCard(s, "spy", card.kind, SPIES[card.kind]?.vp ? tr(s, "\u0422\u0430\u0439\u043D\u043E\u0435 \u043F\u043E\u0431\u0435\u0434\u043D\u043E\u0435 \u043E\u0447\u043A\u043E", "Secret victory point") : card.bought === s.turnNumber ? tr(s, "\u041A\u0443\u043F\u043B\u0435\u043D\u0430 \u0432 \u044D\u0442\u043E\u0442 \u0445\u043E\u0434", "Bought this turn") : tr(s, "\u0413\u043E\u0442\u043E\u0432\u0430 \u043A \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u044E", "Ready to play")))
       ], `fr-hand-${pid}-${p.mutation ?? "choice"}-${p.spies.map((card) => card.id).join("-")}`),
-      paperPanel(small("\u041A\u0430\u0440\u0442\u044B \u0440\u0435\u0441\u0443\u0440\u0441\u043E\u0432 \u0438 \u0448\u043F\u0438\u043E\u043D\u044B \u0432\u0438\u0434\u043D\u044B \u0442\u043E\u043B\u044C\u043A\u043E \u0432\u0430\u043C."), 306, 40)
-    ], { gap: 10, align: "center" });
+      paperPanel(small(tr(s, "\u041A\u0430\u0440\u0442\u044B \u0440\u0435\u0441\u0443\u0440\u0441\u043E\u0432 \u0438 \u0448\u043F\u0438\u043E\u043D\u044B \u0432\u0438\u0434\u043D\u044B \u0442\u043E\u043B\u044C\u043A\u043E \u0432\u0430\u043C.", "Resource and spy cards are visible only to you.")), 306, 40)
+    ], { gap: 10, align: "center", key: `language:${s.language}` });
   }
   var game = {
     id: "farmfront",
@@ -1270,12 +1287,16 @@ ${s.combat.defender ? s.players[s.combat.defender].name : "\u041B\u044E\u0434\u0
     },
     onLeave,
     onAction(ctx, action2) {
+      if (action2.type === "language" && ctx.state.phase === "lobby" && (action2.payload === "ru" || action2.payload === "en")) {
+        ctx.state.language = action2.payload;
+        return;
+      }
       if (!ctx.playerIds.includes(action2.playerId)) return;
       if (action2.type === "fr-add-bot") {
         const s = ctx.state;
         if (s.phase !== "lobby" || s.order.length >= 4 || action2.playerId !== s.order.find((id2) => !s.botIds.includes(id2))) return;
         const id = `__fr_bot_${s.botIds.length + 1}`;
-        onJoin(ctx, { id, name: `\u0411\u043E\u0442 ${s.botIds.length + 1}`, connected: true });
+        onJoin(ctx, { id, name: `${tr(s, "\u0411\u043E\u0442", "Bot")} ${s.botIds.length + 1}`, connected: true });
         if (s.order.includes(id)) s.botIds.push(id);
         return;
       }

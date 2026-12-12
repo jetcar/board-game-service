@@ -326,24 +326,34 @@
       }
     }
     s.phase = "roll";
-    s.message = "\u041E\u0441\u0442\u0440\u043E\u0432 \u0437\u0430\u0441\u0435\u043B\u0451\u043D. \u0411\u0440\u043E\u0441\u044C\u0442\u0435 \u0434\u0432\u0430 \u043A\u0443\u0431\u0438\u043A\u0430.";
+    s.message = s.language === "en" ? "Island settled. Roll two dice." : "\u041E\u0441\u0442\u0440\u043E\u0432 \u0437\u0430\u0441\u0435\u043B\u0451\u043D. \u0411\u0440\u043E\u0441\u044C\u0442\u0435 \u0434\u0432\u0430 \u043A\u0443\u0431\u0438\u043A\u0430.";
   }
 
   // src/games/settlers-isle/index.ts
-  var LABEL = { wood: "\u{1F332} \u0414\u0435\u0440\u0435\u0432\u043E", brick: "\u{1F9F1} \u041A\u0438\u0440\u043F\u0438\u0447", grain: "\u{1F33E} \u0417\u0435\u0440\u043D\u043E", wool: "\u{1F411} \u0428\u0435\u0440\u0441\u0442\u044C", ore: "\u26F0 \u0420\u0443\u0434\u0430", desert: "\u{1F3DC} \u041F\u0443\u0441\u0442\u044B\u043D\u044F" };
+  var LABEL_RU = { wood: "\u{1F332} \u0414\u0435\u0440\u0435\u0432\u043E", brick: "\u{1F9F1} \u041A\u0438\u0440\u043F\u0438\u0447", grain: "\u{1F33E} \u0417\u0435\u0440\u043D\u043E", wool: "\u{1F411} \u0428\u0435\u0440\u0441\u0442\u044C", ore: "\u26F0 \u0420\u0443\u0434\u0430", desert: "\u{1F3DC} \u041F\u0443\u0441\u0442\u044B\u043D\u044F" };
+  var LABEL_EN = { wood: "\u{1F332} Wood", brick: "\u{1F9F1} Brick", grain: "\u{1F33E} Grain", wool: "\u{1F411} Wool", ore: "\u26F0 Ore", desert: "\u{1F3DC} Desert" };
+  var resLabel = (s, r) => s.language === "en" ? LABEL_EN[r] : LABEL_RU[r];
+  var tr = (s, ru, en) => s.language === "en" ? en : ru;
   var ICON = { wood: "\u{1F332}", brick: "\u{1F9F1}", grain: "\u{1F33E}", wool: "\u{1F411}", ore: "\u26F0", desert: "\u{1F3DC}" };
   var COLORS = ["#FFB454", "#67D5FF", "#DC91FF", "#8BDC86"];
   var MARKS = ["\u{1F7E0}", "\u{1F535}", "\u{1F7E3}", "\u{1F7E2}"];
   var BUILDS = ["road", "settlement", "city"];
-  var BUILD_LABEL = { road: "\u0414\u043E\u0440\u043E\u0433\u0430", settlement: "\u041F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u0435", city: "\u0413\u043E\u0440\u043E\u0434" };
-  var DEV_LABEL = {
+  var buildLabel = (s, kind) => s.language === "en" ? { road: "Road", settlement: "Settlement", city: "City" }[kind] : { road: "\u0414\u043E\u0440\u043E\u0433\u0430", settlement: "\u041F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u0435", city: "\u0413\u043E\u0440\u043E\u0434" }[kind];
+  var devLabel = (s, card) => s.language === "en" ? {
+    vp: "\u{1F3DB} Monument (+1 VP)",
+    roads: "\u{1F6E3} Road Building (2 free)",
+    plenty: "\u{1F33E} Year of Plenty (+2 res)",
+    monopoly: "\u{1F4B0} Monopoly (take from all)"
+  }[card] : {
     vp: "\u{1F3DB} \u041F\u0430\u043C\u044F\u0442\u043D\u0438\u043A (+1 \u041F\u041E)",
     roads: "\u{1F6E3} \u0414\u043E\u0440\u043E\u0433\u0438 (2 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E)",
     plenty: "\u{1F33E} \u0423\u0440\u043E\u0436\u0430\u0439 (+2 \u0440\u0435\u0441\u0443\u0440\u0441\u0430)",
     monopoly: "\u{1F4B0} \u041C\u043E\u043D\u043E\u043F\u043E\u043B\u0438\u044F (\u0437\u0430\u0431\u0440\u0430\u0442\u044C \u0443 \u0432\u0441\u0435\u0445)"
-  };
-  var VERTEX_DIRS = ["\u042E\u0412", "\u042E", "\u042E\u0417", "\u0421\u0417", "\u0421", "\u0421\u0412"];
-  var EDGE_DIRS = ["\u042E\u0412", "\u042E\u0417", "\u0417", "\u0421\u0417", "\u0421\u0412", "\u0412"];
+  }[card];
+  var VERTEX_DIRS_RU = ["\u042E\u0412", "\u042E", "\u042E\u0417", "\u0421\u0417", "\u0421", "\u0421\u0412"];
+  var VERTEX_DIRS_EN = ["SE", "S", "SW", "NW", "N", "NE"];
+  var EDGE_DIRS_RU = ["\u042E\u0412", "\u042E\u0417", "\u0417", "\u0421\u0417", "\u0421\u0412", "\u0412"];
+  var EDGE_DIRS_EN = ["SE", "SW", "W", "NW", "NE", "E"];
   var active = (s) => s.order[s.turn % s.order.length] ?? "";
   var playerName = (s, pid) => s.names[pid] ?? pid;
   var mark = (s, pid) => MARKS[s.order.indexOf(pid)] ?? "\u25CB";
@@ -357,7 +367,8 @@
     if (!vertex) return id;
     const hexes = vertex.hexes.map((hid) => hexById(s, hid)).filter((h) => !!h);
     const names = hexes.map((h) => hexName(s, h.id)).join("\xB7");
-    const dir = hexes.length < 3 && hexes[0] ? ` [${VERTEX_DIRS[hexes[0].vertices.indexOf(id)] ?? ""}]` : "";
+    const dirs = s.language === "en" ? VERTEX_DIRS_EN : VERTEX_DIRS_RU;
+    const dir = hexes.length < 3 && hexes[0] ? ` [${dirs[hexes[0].vertices.indexOf(id)] ?? ""}]` : "";
     if (!withResources) return `${names}${dir}`;
     const yieldInfo = hexes.map((h) => `${ICON[h.terrain]}${h.number || ""}`).join(" ");
     const port = s.board.ports.find((p) => p.vertices.includes(id));
@@ -368,13 +379,14 @@
     const edge = s.board.edges[id];
     if (!edge) return id;
     const adj = s.board.hexes.filter((h) => h.edges.includes(id));
-    const base = adj.length === 2 ? `${hexName(s, adj[0].id)}/${hexName(s, adj[1].id)} (${ICON[adj[0].terrain]}/${ICON[adj[1].terrain]})` : adj[0] ? `\u041A\u0440\u0430\u0439 ${hexName(s, adj[0].id)} [${EDGE_DIRS[adj[0].edges.indexOf(id)] ?? ""}]` : id;
+    const dirs = s.language === "en" ? EDGE_DIRS_EN : EDGE_DIRS_RU;
+    const base = adj.length === 2 ? `${hexName(s, adj[0].id)}/${hexName(s, adj[1].id)} (${ICON[adj[0].terrain]}/${ICON[adj[1].terrain]})` : adj[0] ? `${tr(s, "\u041A\u0440\u0430\u0439", "Edge")} ${hexName(s, adj[0].id)} [${dirs[adj[0].edges.indexOf(id)] ?? ""}]` : id;
     if (!pid) return adj.length === 2 ? `${hexName(s, adj[0].id)}/${hexName(s, adj[1].id)}` : base;
     const atBuilding = edge.ends.some((v) => s.buildings[v]?.owner === pid);
-    return atBuilding ? `${base} \xB7 \u0443 \u2302` : base;
+    return atBuilding ? `${base} \xB7 ${tr(s, "\u0443 \u2302", "at \u2302")}` : base;
   }
   function diceLabel(s) {
-    return s.dice ? `\u{1F3B2} ${s.dice[0]} + ${s.dice[1]} = ${s.dice[0] + s.dice[1]}` : "\u{1F3B2} \u0411\u0440\u043E\u0441\u044C\u0442\u0435 \u043A\u0443\u0431\u0438\u043A\u0438";
+    return s.dice ? `\u{1F3B2} ${s.dice[0]} + ${s.dice[1]} = ${s.dice[0] + s.dice[1]}` : tr(s, "\u{1F3B2} \u0411\u0440\u043E\u0441\u044C\u0442\u0435 \u043A\u0443\u0431\u0438\u043A\u0438", "\u{1F3B2} Roll the dice");
   }
   function islandBoard(s, opts = {}) {
     return settlersBoard(
@@ -392,49 +404,56 @@
       Object.entries(s.buildings).map(([vertex, b]) => ({ vertex, color: color(s, b.owner), level: b.level })),
       Object.entries(s.roads).map(([edge, owner]) => ({ edge, color: color(s, owner) })),
       s.board.ports.map((p) => ({ edge: p.edge, rate: p.rate, resource: p.resource })),
-      { robber: s.robber, ...opts }
+      { robber: s.robber, language: s.language, ...opts }
     );
   }
   function phone(s, pid, connected) {
     const current = active(s), mine = current === pid, playing = s.phase !== "lobby", enough = s.order.filter((id) => connected.has(id)).length >= 3;
     const nodes = [text(`${mark(s, pid)} ${playerName(s, pid)}`, { size: "l", weight: "bold", color: color(s, pid) })];
-    if (!s.order.includes(pid)) return column([text("\u041F\u0430\u0440\u0442\u0438\u044F \u0443\u0436\u0435 \u043D\u0430\u0447\u0430\u043B\u0430\u0441\u044C", { size: "l" }), text("\u041C\u043E\u0436\u043D\u043E \u043D\u0430\u0431\u043B\u044E\u0434\u0430\u0442\u044C \u0437\u0430 \u043E\u0441\u0442\u0440\u043E\u0432\u043E\u043C \u043D\u0430 \u0422\u0412.")]);
+    if (!s.order.includes(pid)) return column([text(tr(s, "\u041F\u0430\u0440\u0442\u0438\u044F \u0443\u0436\u0435 \u043D\u0430\u0447\u0430\u043B\u0430\u0441\u044C", "Game already in progress"), { size: "l" }), text(tr(s, "\u041C\u043E\u0436\u043D\u043E \u043D\u0430\u0431\u043B\u044E\u0434\u0430\u0442\u044C \u0437\u0430 \u043E\u0441\u0442\u0440\u043E\u0432\u043E\u043C \u043D\u0430 \u0422\u0412.", "Watch the island on TV."))], { key: `language:${s.language}` });
     if (!playing) {
       nodes.push(
-        text(`\u0418\u0433\u0440\u043E\u043A\u0438: ${s.order.length}/4 \xB7 \u043D\u0443\u0436\u043D\u043E \u043C\u0438\u043D\u0438\u043C\u0443\u043C 3`, { weight: "bold" }),
-        text("\u041A\u0430\u043A \u0438\u0433\u0440\u0430\u0442\u044C:", { weight: "bold" }),
-        text("1. \u041D\u0430 \u0441\u0442\u0430\u0440\u0442\u0435 \u043A\u0430\u0436\u0434\u044B\u0439 \u043F\u043E\u043B\u0443\u0447\u0430\u0435\u0442 2 \u043F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u044F \u0438 2 \u0434\u043E\u0440\u043E\u0433\u0438.", { size: "s" }),
-        text("2. \u0411\u0440\u043E\u0441\u043E\u043A \u043A\u0443\u0431\u0438\u043A\u043E\u0432 \u0434\u0430\u0451\u0442 \u0440\u0435\u0441\u0443\u0440\u0441\u044B \u0441 \u0433\u0435\u043A\u0441\u043E\u0432 \u0441 \u0432\u044B\u043F\u0430\u0432\u0448\u0438\u043C \u0447\u0438\u0441\u043B\u043E\u043C. \u041D\u0430 7 \u2014 \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 1 \u043B\u044E\u0431\u043E\u0439 \u0440\u0435\u0441\u0443\u0440\u0441.", { size: "s" }),
-        text("3. \u0421\u0442\u0440\u043E\u0439\u0442\u0435 \u0434\u043E\u0440\u043E\u0433\u0438, \u043F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u044F (1 \u041F\u041E) \u0438 \u0433\u043E\u0440\u043E\u0434\u0430 (2 \u041F\u041E). \u041F\u043E\u0431\u0435\u0436\u0434\u0430\u0435\u0442 \u043F\u0435\u0440\u0432\u044B\u0439 \u0441 10 \u041F\u041E.", { size: "s" })
+        row([
+          button("\u0420\u0443\u0441\u0441\u043A\u0438\u0439", "language", { payload: "ru", variant: s.language === "ru" ? "primary" : "ghost" }),
+          button("English", "language", { payload: "en", variant: s.language === "en" ? "primary" : "ghost" })
+        ], { gap: 8, align: "center" }),
+        text(tr(s, `\u0418\u0433\u0440\u043E\u043A\u0438: ${s.order.length}/4 \xB7 \u043D\u0443\u0436\u043D\u043E \u043C\u0438\u043D\u0438\u043C\u0443\u043C 3`, `Players: ${s.order.length}/4 \xB7 min 3 required`), { weight: "bold" }),
+        text(tr(s, "\u041A\u0430\u043A \u0438\u0433\u0440\u0430\u0442\u044C:", "How to play:"), { weight: "bold" }),
+        text(tr(s, "1. \u041D\u0430 \u0441\u0442\u0430\u0440\u0442\u0435 \u043A\u0430\u0436\u0434\u044B\u0439 \u043F\u043E\u043B\u0443\u0447\u0430\u0435\u0442 2 \u043F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u044F \u0438 2 \u0434\u043E\u0440\u043E\u0433\u0438.", "1. Everyone starts with 2 settlements and 2 roads."), { size: "s" }),
+        text(tr(s, "2. \u0411\u0440\u043E\u0441\u043E\u043A \u043A\u0443\u0431\u0438\u043A\u043E\u0432 \u0434\u0430\u0451\u0442 \u0440\u0435\u0441\u0443\u0440\u0441\u044B \u0441 \u0433\u0435\u043A\u0441\u043E\u0432. \u041D\u0430 7 \u2014 \u0441\u0431\u0440\u043E\u0441 (>7) \u0438 \u043F\u0435\u0440\u0435\u0441\u0442\u0430\u043D\u043E\u0432\u043A\u0430 \u0440\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u043E\u0432.", "2. Dice rolls produce resources. On 7: discard half (>7) and move the robber."), { size: "s" }),
+        text(tr(s, "3. \u0421\u0442\u0440\u043E\u0439\u0442\u0435 \u0434\u043E\u0440\u043E\u0433\u0438, \u043F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u044F (1 \u041F\u041E) \u0438 \u0433\u043E\u0440\u043E\u0434\u0430 (2 \u041F\u041E). \u041F\u043E\u0431\u0435\u0436\u0434\u0430\u0435\u0442 \u043F\u0435\u0440\u0432\u044B\u0439 \u0441 10 \u041F\u041E.", "3. Build roads, settlements (1 VP) and cities (2 VP). First to 10 VP wins."), { size: "s" })
       );
-      if (pid === s.order[0]) nodes.push(button("\u041D\u0430\u0447\u0430\u0442\u044C \u0437\u0430\u0441\u0435\u043B\u0435\u043D\u0438\u0435", "start", { disabled: s.order.length < 3 }));
-      else nodes.push(text("\u0416\u0434\u0451\u043C, \u043F\u043E\u043A\u0430 \u043F\u0435\u0440\u0432\u044B\u0439 \u0438\u0433\u0440\u043E\u043A \u043D\u0430\u0447\u043D\u0451\u0442 \u043F\u0430\u0440\u0442\u0438\u044E."));
-      return column(nodes, { gap: 10 });
+      if (pid === s.order[0]) nodes.push(button(tr(s, "\u041D\u0430\u0447\u0430\u0442\u044C \u0437\u0430\u0441\u0435\u043B\u0435\u043D\u0438\u0435", "Start game"), "start", { disabled: s.order.length < 3 }));
+      else nodes.push(text(tr(s, "\u0416\u0434\u0451\u043C, \u043F\u043E\u043A\u0430 \u043F\u0435\u0440\u0432\u044B\u0439 \u0438\u0433\u0440\u043E\u043A \u043D\u0430\u0447\u043D\u0451\u0442 \u043F\u0430\u0440\u0442\u0438\u044E.", "Waiting for host player to start.")));
+      return column(nodes, { gap: 10, key: `language:${s.language}` });
     }
-    nodes.push(text(`\u0421\u0447\u0451\u0442: ${points(s, pid)} / 10 \u041F\u041E`, { weight: "bold" }));
+    nodes.push(text(`${tr(s, "\u0421\u0447\u0451\u0442", "Score")}: ${points(s, pid)} / 10 ${tr(s, "\u041F\u041E", "VP")}`, { weight: "bold" }));
     nodes.push(row(RESOURCES.map((r) => text(`${ICON[r]} ${s.stock[pid]?.[r] ?? 0}`, { weight: "bold" })), { gap: 10, align: "center" }));
     if (s.dice) {
       const g = gainLabel(s.lastGain?.[pid]);
-      nodes.push(text(g ? `\u0414\u043E\u0431\u044B\u0447\u0430 \u0437\u0430 \u0431\u0440\u043E\u0441\u043E\u043A: ${g}` : "\u0414\u043E\u0431\u044B\u0447\u0430 \u0437\u0430 \u0431\u0440\u043E\u0441\u043E\u043A: \u043D\u0435\u0442", { weight: g ? "bold" : "normal", color: g ? "#51E0C2" : "#AAB6C8" }));
+      nodes.push(text(
+        g ? `${tr(s, "\u0414\u043E\u0431\u044B\u0447\u0430 \u0437\u0430 \u0431\u0440\u043E\u0441\u043E\u043A", "Roll gain")}: ${g}` : tr(s, "\u0414\u043E\u0431\u044B\u0447\u0430 \u0437\u0430 \u0431\u0440\u043E\u0441\u043E\u043A: \u043D\u0435\u0442", "Roll gain: none"),
+        { weight: g ? "bold" : "normal", color: g ? "#51E0C2" : "#AAB6C8" }
+      ));
     }
     if (s.notices[pid]) nodes.push(text(s.notices[pid], { color: "#FFD18B" }));
     if (s.winner) {
-      nodes.push(text(`\u{1F3C6} \u041F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u044C: ${playerName(s, s.winner)}!`, { size: "l", weight: "bold" }));
-      return column(nodes, { gap: 8 });
+      nodes.push(text(`\u{1F3C6} ${tr(s, "\u041F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u044C", "Winner")}: ${playerName(s, s.winner)}!`, { size: "l", weight: "bold" }));
+      return column(nodes, { gap: 8, key: `language:${s.language}` });
     }
     if (!enough) {
-      nodes.push(text("\u041F\u0430\u0443\u0437\u0430: \u0434\u043B\u044F \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0435\u043D\u0438\u044F \u043D\u0443\u0436\u043D\u044B 3 \u0443\u0447\u0430\u0441\u0442\u043D\u0438\u043A\u0430."));
-      return column(nodes, { gap: 8 });
+      nodes.push(text(tr(s, "\u041F\u0430\u0443\u0437\u0430: \u0434\u043B\u044F \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0435\u043D\u0438\u044F \u043D\u0443\u0436\u043D\u044B 3 \u0443\u0447\u0430\u0441\u0442\u043D\u0438\u043A\u0430.", "Paused: 3 connected players required.")));
+      return column(nodes, { gap: 8, key: `language:${s.language}` });
     }
     if (!mine) {
-      const phaseHint = s.phase === "roll" ? "\u0431\u0440\u043E\u0441\u0430\u0435\u0442 \u043A\u0443\u0431\u0438\u043A\u0438..." : s.phase === "robber" ? "\u043F\u0435\u0440\u0435\u0441\u0442\u0430\u0432\u043B\u044F\u0435\u0442 \u0440\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u043E\u0432..." : "\u0441\u0442\u0440\u043E\u0438\u0442 \u0438 \u0442\u043E\u0440\u0433\u0443\u0435\u0442...";
-      nodes.push(divider(), text(`\u0421\u0435\u0439\u0447\u0430\u0441 \u0445\u043E\u0434\u0438\u0442: ${mark(s, current)} ${playerName(s, current)}`, { weight: "bold" }), text(phaseHint), text(diceLabel(s)));
-      return column(nodes, { gap: 8 });
+      const phaseHint = s.phase === "roll" ? tr(s, "\u0431\u0440\u043E\u0441\u0430\u0435\u0442 \u043A\u0443\u0431\u0438\u043A\u0438...", "rolling dice...") : s.phase === "robber" ? tr(s, "\u043F\u0435\u0440\u0435\u0441\u0442\u0430\u0432\u043B\u044F\u0435\u0442 \u0440\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u043E\u0432...", "moving the robber...") : tr(s, "\u0441\u0442\u0440\u043E\u0438\u0442 \u0438 \u0442\u043E\u0440\u0433\u0443\u0435\u0442...", "building and trading...");
+      nodes.push(divider(), text(`${tr(s, "\u0421\u0435\u0439\u0447\u0430\u0441 \u0445\u043E\u0434\u0438\u0442", "Turn")}: ${mark(s, current)} ${playerName(s, current)}`, { weight: "bold" }), text(phaseHint), text(diceLabel(s)));
+      return column(nodes, { gap: 8, key: `language:${s.language}` });
     }
-    nodes.push(divider(), text("\u0412\u0430\u0448 \u0445\u043E\u0434", { size: "l", weight: "bold" }), text(diceLabel(s)));
-    if (s.phase === "roll") nodes.push(button("\u{1F3B2} \u0411\u0440\u043E\u0441\u0438\u0442\u044C \u0434\u0432\u0430 \u043A\u0443\u0431\u0438\u043A\u0430", "roll"));
+    nodes.push(divider(), text(tr(s, "\u0412\u0430\u0448 \u0445\u043E\u0434", "Your turn"), { size: "l", weight: "bold" }), text(diceLabel(s)));
+    if (s.phase === "roll") nodes.push(button(tr(s, "\u{1F3B2} \u0411\u0440\u043E\u0441\u0438\u0442\u044C \u0434\u0432\u0430 \u043A\u0443\u0431\u0438\u043A\u0430", "\u{1F3B2} Roll two dice"), "roll"));
     if (s.phase === "robber") {
-      nodes.push(text("\u0421\u0435\u043C\u0451\u0440\u043A\u0430! \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0443\u0447\u0430\u0441\u0442\u043E\u043A \u043D\u0430 \u043A\u0430\u0440\u0442\u0435 \u0434\u043B\u044F \u0440\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u043E\u0432:", { weight: "bold", color: "#FF7B83" }));
+      nodes.push(text(tr(s, "\u0421\u0435\u043C\u0451\u0440\u043A\u0430! \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0443\u0447\u0430\u0441\u0442\u043E\u043A \u043D\u0430 \u043A\u0430\u0440\u0442\u0435 \u0434\u043B\u044F \u0440\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u043E\u0432:", "Seven! Tap a hex on the map to move the robber:"), { weight: "bold", color: "#FF7B83" }));
       nodes.push(zoomView(
         islandBoard(s, {
           width: 360,
@@ -446,44 +465,44 @@
     }
     if (s.phase === "build") {
       if (s.pendingCard === "plenty") {
-        nodes.push(text(`\u{1F33E} \u0423\u0440\u043E\u0436\u0430\u0439: \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0440\u0435\u0441\u0443\u0440\u0441 (\u043E\u0441\u0442\u0430\u043B\u043E\u0441\u044C ${s.plentyLeft}):`, { weight: "bold", color: "#51E0C2" }));
-        nodes.push(...RESOURCES.map((r) => button(LABEL[r], "dev-pick", { payload: r })));
+        nodes.push(text(tr(s, `\u{1F33E} \u0423\u0440\u043E\u0436\u0430\u0439: \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0440\u0435\u0441\u0443\u0440\u0441 (\u043E\u0441\u0442\u0430\u043B\u043E\u0441\u044C ${s.plentyLeft}):`, `\u{1F33E} Year of Plenty: pick a resource (${s.plentyLeft} left):`), { weight: "bold", color: "#51E0C2" }));
+        nodes.push(...RESOURCES.map((r) => button(resLabel(s, r), "dev-pick", { payload: r })));
       } else if (s.pendingCard === "monopoly") {
-        nodes.push(text("\u{1F4B0} \u041C\u043E\u043D\u043E\u043F\u043E\u043B\u0438\u044F: \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0440\u0435\u0441\u0443\u0440\u0441, \u0447\u0442\u043E\u0431\u044B \u0437\u0430\u0431\u0440\u0430\u0442\u044C \u0435\u0433\u043E \u0443 \u0432\u0441\u0435\u0445:", { weight: "bold", color: "#51E0C2" }));
-        nodes.push(...RESOURCES.map((r) => button(LABEL[r], "dev-pick", { payload: r })));
+        nodes.push(text(tr(s, "\u{1F4B0} \u041C\u043E\u043D\u043E\u043F\u043E\u043B\u0438\u044F: \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0440\u0435\u0441\u0443\u0440\u0441, \u0447\u0442\u043E\u0431\u044B \u0437\u0430\u0431\u0440\u0430\u0442\u044C \u0435\u0433\u043E \u0443 \u0432\u0441\u0435\u0445:", "\u{1F4B0} Monopoly: pick a resource to take from everyone:"), { weight: "bold", color: "#51E0C2" }));
+        nodes.push(...RESOURCES.map((r) => button(resLabel(s, r), "dev-pick", { payload: r })));
       } else if (!s.menu) {
         nodes.push(...BUILDS.map((kind) => button(
-          kind === "road" && s.freeRoads > 0 ? `\u{1F6E3} \u0411\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u0430\u044F \u0434\u043E\u0440\u043E\u0433\u0430 (${s.freeRoads})` : `${BUILD_LABEL[kind]} \xB7 ${costLabel(kind)}`,
+          kind === "road" && s.freeRoads > 0 ? tr(s, `\u{1F6E3} \u0411\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u0430\u044F \u0434\u043E\u0440\u043E\u0433\u0430 (${s.freeRoads})`, `\u{1F6E3} Free road (${s.freeRoads})`) : `${buildLabel(s, kind)} \xB7 ${costLabel(kind)}`,
           "menu",
           { payload: kind, disabled: !canAfford(s, pid, kind) || legalTargets(s, pid, kind).length === 0 }
         )));
         if (canAfford(s, pid, "settlement") && legalTargets(s, pid, "settlement").length === 0) {
-          nodes.push(text("\u0414\u043B\u044F \u043D\u043E\u0432\u043E\u0433\u043E \u043F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u044F \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u0440\u043E\u0434\u043B\u0438\u0442\u0435 \u0434\u043E\u0440\u043E\u0433\u0443 (\u043D\u0443\u0436\u043D\u0430 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u0430\u044F \u0432\u0435\u0440\u0448\u0438\u043D\u0430 \u0432 2 \u0448\u0430\u0433\u0430\u0445 \u043E\u0442 \u043F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u0439).", { size: "s", color: "#FFD18B" }));
+          nodes.push(text(tr(s, "\u0414\u043B\u044F \u043D\u043E\u0432\u043E\u0433\u043E \u043F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u044F \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u0440\u043E\u0434\u043B\u0438\u0442\u0435 \u0434\u043E\u0440\u043E\u0433\u0443 (\u043D\u0443\u0436\u043D\u0430 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u0430\u044F \u0432\u0435\u0440\u0448\u0438\u043D\u0430 \u0432 2 \u0448\u0430\u0433\u0430\u0445 \u043E\u0442 \u043F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u0439).", "To build a settlement, extend your road first (2 steps from any settlement)."), { size: "s", color: "#FFD18B" }));
         }
-        nodes.push(button(`\u{1F381} \u0421\u044E\u0440\u043F\u0440\u0438\u0437 \xB7 \u{1F33E}1 \u{1F411}1 \u26F01 (${s.devDeck.length})`, "buy-dev", { disabled: !canBuyDev(s, pid) }));
+        nodes.push(button(tr(s, `\u{1F381} \u0421\u044E\u0440\u043F\u0440\u0438\u0437 \xB7 \u{1F33E}1 \u{1F411}1 \u26F01 (${s.devDeck.length})`, `\u{1F381} Surprise \xB7 \u{1F33E}1 \u{1F411}1 \u26F01 (${s.devDeck.length})`), "buy-dev", { disabled: !canBuyDev(s, pid) }));
         const hand = s.devCards[pid] ?? [];
         if (hand.length > 0) {
-          nodes.push(button(`\u{1F0CF} \u0421\u044B\u0433\u0440\u0430\u0442\u044C \u043A\u0430\u0440\u0442\u0443 (${hand.length})`, "menu", { payload: "dev" }));
+          nodes.push(button(tr(s, `\u{1F0CF} \u0421\u044B\u0433\u0440\u0430\u0442\u044C \u043A\u0430\u0440\u0442\u0443 (${hand.length})`, `\u{1F0CF} Play card (${hand.length})`), "menu", { payload: "dev" }));
         }
-        nodes.push(button("\u041E\u0431\u043C\u0435\u043D (\u043F\u043E\u0440\u0442 / 4\u21921)", "menu", { payload: "trade", disabled: !RESOURCES.some((r) => s.stock[pid][r] >= tradeRate(s, pid, r)) }));
+        nodes.push(button(tr(s, "\u041E\u0431\u043C\u0435\u043D (\u043F\u043E\u0440\u0442 / 4\u21921)", "Trade (port / 4\u21921)"), "menu", { payload: "trade", disabled: !RESOURCES.some((r) => s.stock[pid][r] >= tradeRate(s, pid, r)) }));
       } else if (s.menu === "dev") {
         const hand = s.devCards[pid] ?? [];
         nodes.push(row([
-          button("\u2190 \u041D\u0430\u0437\u0430\u0434", "menu-close", { variant: "ghost" }),
-          text("\u041A\u0430\u0440\u0442\u044B \u0441\u044E\u0440\u043F\u0440\u0438\u0437\u0430", { weight: "bold" })
+          button(tr(s, "\u2190 \u041D\u0430\u0437\u0430\u0434", "\u2190 Back"), "menu-close", { variant: "ghost" }),
+          text(tr(s, "\u041A\u0430\u0440\u0442\u044B \u0441\u044E\u0440\u043F\u0440\u0438\u0437\u0430", "Surprise cards"), { weight: "bold" })
         ], { gap: 8, align: "center" }));
-        if (hand.length === 0) nodes.push(text("\u041D\u0430 \u0440\u0443\u043A\u0435 \u043D\u0435\u0442 \u043A\u0430\u0440\u0442."));
-        nodes.push(...hand.map((card, idx) => button(DEV_LABEL[card], "play-dev", { payload: idx })));
+        if (hand.length === 0) nodes.push(text(tr(s, "\u041D\u0430 \u0440\u0443\u043A\u0435 \u043D\u0435\u0442 \u043A\u0430\u0440\u0442.", "No cards in hand.")));
+        nodes.push(...hand.map((card, idx) => button(devLabel(s, card), "play-dev", { payload: idx })));
       } else if (s.menu !== "trade") {
         const kind = s.menu, targets = legalTargets(s, pid, kind);
         nodes.push(row([
-          button("\u2190 \u041D\u0430\u0437\u0430\u0434", "menu-close", { variant: "ghost" }),
-          text(kind === "road" && s.freeRoads > 0 ? `\u{1F6E3} \u0411\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u0430\u044F \u0434\u043E\u0440\u043E\u0433\u0430 (\u043E\u0441\u0442\u0430\u043B\u043E\u0441\u044C: ${s.freeRoads})` : `${BUILD_LABEL[kind]} \xB7 ${costLabel(kind)}`, { weight: "bold" })
+          button(tr(s, "\u2190 \u041D\u0430\u0437\u0430\u0434", "\u2190 Back"), "menu-close", { variant: "ghost" }),
+          text(kind === "road" && s.freeRoads > 0 ? tr(s, `\u{1F6E3} \u0411\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u0430\u044F \u0434\u043E\u0440\u043E\u0433\u0430 (\u043E\u0441\u0442\u0430\u043B\u043E\u0441\u044C: ${s.freeRoads})`, `\u{1F6E3} Free road (${s.freeRoads} left)`) : `${buildLabel(s, kind)} \xB7 ${costLabel(kind)}`, { weight: "bold" })
         ], { gap: 8, align: "center" }));
         if (targets.length === 0) {
-          nodes.push(text("\u041D\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u0445 \u043C\u0435\u0441\u0442."));
+          nodes.push(text(tr(s, "\u041D\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u0445 \u043C\u0435\u0441\u0442.", "No legal spots.")));
         } else {
-          nodes.push(text("\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u043F\u043E\u0434\u0441\u0432\u0435\u0447\u0435\u043D\u043D\u043E\u0435 \u043C\u0435\u0441\u0442\u043E \u043D\u0430 \u043F\u043E\u043B\u0435:", { size: "s", color: "#51E0C2" }));
+          nodes.push(text(tr(s, "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u043F\u043E\u0434\u0441\u0432\u0435\u0447\u0435\u043D\u043D\u043E\u0435 \u043C\u0435\u0441\u0442\u043E \u043D\u0430 \u043F\u043E\u043B\u0435:", "Tap a highlighted spot on the map:"), { size: "s", color: "#51E0C2" }));
           nodes.push(zoomView(
             islandBoard(s, {
               width: 360,
@@ -495,23 +514,23 @@
         }
       } else {
         nodes.push(row([
-          button("\u2190 \u041D\u0430\u0437\u0430\u0434", "menu-close", { variant: "ghost" }),
-          text("\u041E\u0431\u043C\u0435\u043D \u0440\u0435\u0441\u0443\u0440\u0441\u043E\u0432", { weight: "bold" })
+          button(tr(s, "\u2190 \u041D\u0430\u0437\u0430\u0434", "\u2190 Back"), "menu-close", { variant: "ghost" }),
+          text(tr(s, "\u041E\u0431\u043C\u0435\u043D \u0440\u0435\u0441\u0443\u0440\u0441\u043E\u0432", "Trade resources"), { weight: "bold" })
         ], { gap: 8, align: "center" }));
-        nodes.push(text("\u041E\u0442\u0434\u0430\u0442\u044C \u043F\u043E \u043A\u0443\u0440\u0441\u0443:"));
+        nodes.push(text(tr(s, "\u041E\u0442\u0434\u0430\u0442\u044C \u043F\u043E \u043A\u0443\u0440\u0441\u0443:", "Give:")));
         nodes.push(...RESOURCES.map((r) => {
           const rate = tradeRate(s, pid, r);
-          return button(`${LABEL[r]} (${s.stock[pid][r]} \xB7 ${rate}\u21921)${s.tradeFrom === r ? " \u2713" : ""}`, "trade-from", { payload: r, disabled: s.stock[pid][r] < rate });
+          return button(`${resLabel(s, r)} (${s.stock[pid][r]} \xB7 ${rate}\u21921)${s.tradeFrom === r ? " \u2713" : ""}`, "trade-from", { payload: r, disabled: s.stock[pid][r] < rate });
         }));
         if (s.tradeFrom) {
-          nodes.push(text("\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C 1:"));
-          nodes.push(...RESOURCES.filter((r) => r !== s.tradeFrom).map((r) => button(LABEL[r], "trade", { payload: r })));
+          nodes.push(text(tr(s, "\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C 1:", "Receive 1:")));
+          nodes.push(...RESOURCES.filter((r) => r !== s.tradeFrom).map((r) => button(resLabel(s, r), "trade", { payload: r })));
         }
       }
-      nodes.push(spacer(4), button("\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C \u0445\u043E\u0434 \u2192", "end", { variant: "ghost" }));
+      nodes.push(spacer(4), button(tr(s, "\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C \u0445\u043E\u0434 \u2192", "End turn \u2192"), "end", { variant: "ghost" }));
     }
-    nodes.push(text("\u0411\u0443\u043A\u0432\u044B A\u2013S \u2014 \u0433\u0435\u043A\u0441\u044B \u043D\u0430 \u0422\u0412. \u0423\u0433\u043E\u043B \u2014 \u043F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u0435 (1 \u041F\u041E) \u0438\u043B\u0438 \u0433\u043E\u0440\u043E\u0434 (2 \u041F\u041E).", { size: "s", color: "#B3C8CB" }));
-    return column(nodes, { gap: 8 });
+    nodes.push(text(tr(s, "\u0411\u0443\u043A\u0432\u044B A\u2013S \u2014 \u0433\u0435\u043A\u0441\u044B \u043D\u0430 \u0422\u0412. \u0423\u0433\u043E\u043B \u2014 \u043F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u0435 (1 \u041F\u041E) \u0438\u043B\u0438 \u0433\u043E\u0440\u043E\u0434 (2 \u041F\u041E).", "Letters A\u2013S match hexes on TV. Corner: settlement (1 VP) or city (2 VP)."), { size: "s", color: "#B3C8CB" }));
+    return column(nodes, { gap: 8, key: `language:${s.language}` });
   }
   var game = {
     id: "settlers-isle",
@@ -522,7 +541,7 @@
     maxPlayers: 4,
     assets: { atlas: terrain_atlas_default, seaFrame: sea_frame_default },
     setup() {
-      return { board: createBoard(), order: [], names: {}, stock: {}, buildings: {}, roads: {}, turn: 0, phase: "lobby", dice: null, winner: null, message: "\u0421\u043E\u0431\u0435\u0440\u0438\u0442\u0435 3\u20134 \u0438\u0433\u0440\u043E\u043A\u043E\u0432 \u0438 \u043D\u0430\u0447\u043D\u0438\u0442\u0435 \u0437\u0430\u0441\u0435\u043B\u0435\u043D\u0438\u0435.", notices: {}, lastGain: {}, menu: null, page: 0, tradeFrom: null, devDeck: [], devCards: {}, vpCards: {}, freeRoads: 0, pendingCard: null, plentyLeft: 0, robber: "0,0" };
+      return { board: createBoard(), order: [], names: {}, stock: {}, buildings: {}, roads: {}, turn: 0, phase: "lobby", dice: null, winner: null, message: "\u0421\u043E\u0431\u0435\u0440\u0438\u0442\u0435 3\u20134 \u0438\u0433\u0440\u043E\u043A\u043E\u0432 \u0438 \u043D\u0430\u0447\u043D\u0438\u0442\u0435 \u0437\u0430\u0441\u0435\u043B\u0435\u043D\u0438\u0435.", notices: {}, lastGain: {}, menu: null, page: 0, tradeFrom: null, devDeck: [], devCards: {}, vpCards: {}, freeRoads: 0, pendingCard: null, plentyLeft: 0, robber: "0,0", language: "ru" };
     },
     onJoin(ctx, player) {
       const s = ctx.state;
@@ -547,7 +566,7 @@
         s.vpCards[player.id] = s.vpCards[absent] ?? 0;
         for (const building of Object.values(s.buildings)) if (building.owner === absent) building.owner = player.id;
         for (const id of Object.keys(s.roads)) if (s.roads[id] === absent) s.roads[id] = player.id;
-        s.notices[player.id] = "\u0412\u044B \u0437\u0430\u043D\u044F\u043B\u0438 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E\u0435 \u043C\u0435\u0441\u0442\u043E \u0438 \u0443\u043D\u0430\u0441\u043B\u0435\u0434\u043E\u0432\u0430\u043B\u0438 \u043F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u044F \u0438 \u0440\u0435\u0441\u0443\u0440\u0441\u044B.";
+        s.notices[player.id] = tr(s, "\u0412\u044B \u0437\u0430\u043D\u044F\u043B\u0438 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E\u0435 \u043C\u0435\u0441\u0442\u043E \u0438 \u0443\u043D\u0430\u0441\u043B\u0435\u0434\u043E\u0432\u0430\u043B\u0438 \u043F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u044F \u0438 \u0440\u0435\u0441\u0443\u0440\u0441\u044B.", "You took the open seat and inherited settlements and resources.");
       }
     },
     onLeave(ctx, pid) {
@@ -567,11 +586,16 @@
         s.freeRoads = 0;
         s.pendingCard = null;
         s.plentyLeft = 0;
-        s.message = `\u0418\u0433\u0440\u043E\u043A \u0432\u044B\u0448\u0435\u043B. \u0425\u043E\u0434: ${playerName(s, active(s))}.`;
+        s.message = tr(s, `\u0418\u0433\u0440\u043E\u043A \u0432\u044B\u0448\u0435\u043B. \u0425\u043E\u0434: ${playerName(s, active(s))}.`, `Player left. Turn: ${playerName(s, active(s))}.`);
       }
     },
     onAction(ctx, action) {
       const s = ctx.state, pid = action.playerId;
+      if (action.type === "language" && s.phase === "lobby" && (action.payload === "ru" || action.payload === "en")) {
+        s.language = action.payload;
+        s.message = tr(s, "\u0421\u043E\u0431\u0435\u0440\u0438\u0442\u0435 3\u20134 \u0438\u0433\u0440\u043E\u043A\u043E\u0432 \u0438 \u043D\u0430\u0447\u043D\u0438\u0442\u0435 \u0437\u0430\u0441\u0435\u043B\u0435\u043D\u0438\u0435.", "Gather 3\u20134 players and start the game.");
+        return;
+      }
       if (!ctx.playerIds.includes(pid) || s.winner) return;
       if (action.type === "start") {
         if (s.phase === "lobby" && s.order.length >= 3 && pid === s.order[0]) startIsland(s, ctx.rng);
@@ -587,8 +611,8 @@
           const dropped = discardOverSeven(s, ctx.rng);
           s.phase = "robber";
           const droppedList = Object.entries(dropped).map(([id, n]) => `${playerName(s, id)} \u2212${n}`).join(", ");
-          s.message = droppedList ? `${playerName(s, pid)}: \u{1F3B2} 7! \u0421\u0431\u0440\u043E\u0441 (>7): ${droppedList}. \u041F\u0435\u0440\u0435\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u0440\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u043E\u0432.` : `${playerName(s, pid)}: \u{1F3B2} 7! \u041F\u0435\u0440\u0435\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u0440\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u043E\u0432.`;
-          for (const id of s.order) s.notices[id] = dropped[id] ? `\u0421\u0435\u043C\u0451\u0440\u043A\u0430: \u0441\u0431\u0440\u043E\u0448\u0435\u043D\u043E ${dropped[id]} \u043A\u0430\u0440\u0442 (\u0431\u044B\u043B\u043E > 7).` : "";
+          s.message = droppedList ? tr(s, `${playerName(s, pid)}: \u{1F3B2} 7! \u0421\u0431\u0440\u043E\u0441 (>7): ${droppedList}. \u041F\u0435\u0440\u0435\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u0440\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u043E\u0432.`, `${playerName(s, pid)}: \u{1F3B2} 7! Discarded (>7): ${droppedList}. Move the robber.`) : tr(s, `${playerName(s, pid)}: \u{1F3B2} 7! \u041F\u0435\u0440\u0435\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u0440\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u043E\u0432.`, `${playerName(s, pid)}: \u{1F3B2} 7! Move the robber.`);
+          for (const id of s.order) s.notices[id] = dropped[id] ? tr(s, `\u0421\u0435\u043C\u0451\u0440\u043A\u0430: \u0441\u0431\u0440\u043E\u0448\u0435\u043D\u043E ${dropped[id]} \u043A\u0430\u0440\u0442 (\u0431\u044B\u043B\u043E > 7).`, `Seven: discarded ${dropped[id]} cards (> 7).`) : "";
         } else {
           s.lastGain = produce(s, total);
           s.phase = "build";
@@ -604,12 +628,12 @@
         s.phase = "build";
         const hName = hexName(s, payload);
         if (stolen) {
-          s.message = `${playerName(s, pid)}: \u0440\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u0438 \u043D\u0430 ${hName}, \u0443\u043A\u0440\u0430\u0434\u0435\u043D \u0440\u0435\u0441\u0443\u0440\u0441 \u0443 ${playerName(s, stolen.stolenFrom)}`;
-          s.notices[pid] = `\u0420\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u0438 \u043D\u0430 ${hName}: \u0432\u044B \u0437\u0430\u0431\u0440\u0430\u043B\u0438 ${LABEL[stolen.resource]} \u0443 ${playerName(s, stolen.stolenFrom)}`;
-          s.notices[stolen.stolenFrom] = `\u0420\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u0438 \u043D\u0430 ${hName}: ${playerName(s, pid)} \u0437\u0430\u0431\u0440\u0430\u043B ${LABEL[stolen.resource]}`;
+          s.message = tr(s, `${playerName(s, pid)}: \u0440\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u0438 \u043D\u0430 ${hName}, \u0443\u043A\u0440\u0430\u0434\u0435\u043D \u0440\u0435\u0441\u0443\u0440\u0441 \u0443 ${playerName(s, stolen.stolenFrom)}`, `${playerName(s, pid)}: robber on ${hName}, stole a card from ${playerName(s, stolen.stolenFrom)}`);
+          s.notices[pid] = tr(s, `\u0420\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u0438 \u043D\u0430 ${hName}: \u0432\u044B \u0437\u0430\u0431\u0440\u0430\u043B\u0438 ${resLabel(s, stolen.resource)} \u0443 ${playerName(s, stolen.stolenFrom)}`, `Robber on ${hName}: stole ${resLabel(s, stolen.resource)} from ${playerName(s, stolen.stolenFrom)}`);
+          s.notices[stolen.stolenFrom] = tr(s, `\u0420\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u0438 \u043D\u0430 ${hName}: ${playerName(s, pid)} \u0437\u0430\u0431\u0440\u0430\u043B ${resLabel(s, stolen.resource)}`, `Robber on ${hName}: ${playerName(s, pid)} took ${resLabel(s, stolen.resource)}`);
         } else {
-          s.message = `${playerName(s, pid)}: \u0440\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u0438 \u043D\u0430 ${hName}`;
-          s.notices[pid] = `\u0420\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u0438 \u043F\u0435\u0440\u0435\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u044B \u043D\u0430 \u0443\u0447\u0430\u0441\u0442\u043E\u043A ${hName}.`;
+          s.message = tr(s, `${playerName(s, pid)}: \u0440\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u0438 \u043D\u0430 ${hName}`, `${playerName(s, pid)}: robber on ${hName}`);
+          s.notices[pid] = tr(s, `\u0420\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u0438 \u043F\u0435\u0440\u0435\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u044B \u043D\u0430 \u0443\u0447\u0430\u0441\u0442\u043E\u043A ${hName}.`, `Robber moved to hex ${hName}.`);
         }
         return;
       }
@@ -621,7 +645,7 @@
           s.plentyLeft--;
           if (s.plentyLeft <= 0) {
             s.pendingCard = null;
-            s.notices[pid] = "\u0423\u0440\u043E\u0436\u0430\u0439 \u043F\u043E\u043B\u0443\u0447\u0435\u043D!";
+            s.notices[pid] = tr(s, "\u0423\u0440\u043E\u0436\u0430\u0439 \u043F\u043E\u043B\u0443\u0447\u0435\u043D!", "Resources received!");
           }
         } else if (s.pendingCard === "monopoly") {
           let totalTaken = 0;
@@ -635,8 +659,8 @@
             }
           }
           s.pendingCard = null;
-          s.message = `${playerName(s, pid)} \u0441\u044B\u0433\u0440\u0430\u043B \u041C\u043E\u043D\u043E\u043F\u043E\u043B\u0438\u044E (${LABEL[res]}: +${totalTaken})`;
-          s.notices[pid] = `\u041C\u043E\u043D\u043E\u043F\u043E\u043B\u0438\u044F: \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043E ${totalTaken} ${LABEL[res]}`;
+          s.message = tr(s, `${playerName(s, pid)} \u0441\u044B\u0433\u0440\u0430\u043B \u041C\u043E\u043D\u043E\u043F\u043E\u043B\u0438\u044E (${resLabel(s, res)}: +${totalTaken})`, `${playerName(s, pid)} played Monopoly (${resLabel(s, res)}: +${totalTaken})`);
+          s.notices[pid] = tr(s, `\u041C\u043E\u043D\u043E\u043F\u043E\u043B\u0438\u044F: \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043E ${totalTaken} ${resLabel(s, res)}`, `Monopoly: took ${totalTaken} ${resLabel(s, res)}`);
         }
         return;
       }
@@ -644,18 +668,18 @@
       if (action.type === "buy-dev") {
         const card = buyDevCard(s, pid);
         if (!card) {
-          s.notices[pid] = "\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0440\u0435\u0441\u0443\u0440\u0441\u043E\u0432 (\u{1F33E}1 \u{1F411}1 \u26F01) \u0438\u043B\u0438 \u043A\u043E\u043B\u043E\u0434\u0430 \u043F\u0443\u0441\u0442\u0430.";
+          s.notices[pid] = tr(s, "\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0440\u0435\u0441\u0443\u0440\u0441\u043E\u0432 (\u{1F33E}1 \u{1F411}1 \u26F01) \u0438\u043B\u0438 \u043A\u043E\u043B\u043E\u0434\u0430 \u043F\u0443\u0441\u0442\u0430.", "Need \u{1F33E}1 \u{1F411}1 \u26F01 or deck is empty.");
           return;
         }
-        s.message = `${playerName(s, pid)} \u043A\u0443\u043F\u0438\u043B \u043A\u0430\u0440\u0442\u0443 \u0441\u044E\u0440\u043F\u0440\u0438\u0437\u0430`;
-        s.notices[pid] = `\u{1F381} \u0421\u044E\u0440\u043F\u0440\u0438\u0437: ${DEV_LABEL[card]}`;
+        s.message = tr(s, `${playerName(s, pid)} \u043A\u0443\u043F\u0438\u043B \u043A\u0430\u0440\u0442\u0443 \u0441\u044E\u0440\u043F\u0440\u0438\u0437\u0430`, `${playerName(s, pid)} bought a surprise card`);
+        s.notices[pid] = `\u{1F381} ${tr(s, "\u0421\u044E\u0440\u043F\u0440\u0438\u0437", "Surprise")}: ${devLabel(s, card)}`;
         return;
       }
       if (action.type === "play-dev" && typeof payload === "number" && Number.isInteger(payload)) {
         const card = playDevCard(s, pid, payload);
         if (!card) return;
-        s.message = `${playerName(s, pid)} \u0441\u044B\u0433\u0440\u0430\u043B \u043A\u0430\u0440\u0442\u0443: ${DEV_LABEL[card]}`;
-        s.notices[pid] = `\u0421\u044B\u0433\u0440\u0430\u043D\u043E: ${DEV_LABEL[card]}`;
+        s.message = tr(s, `${playerName(s, pid)} \u0441\u044B\u0433\u0440\u0430\u043B \u043A\u0430\u0440\u0442\u0443: ${devLabel(s, card)}`, `${playerName(s, pid)} played: ${devLabel(s, card)}`);
+        s.notices[pid] = `${tr(s, "\u0421\u044B\u0433\u0440\u0430\u043D\u043E", "Played")}: ${devLabel(s, card)}`;
         return;
       }
       if (action.type === "menu-close") {
@@ -683,7 +707,7 @@
         if (s.stock[pid][s.tradeFrom] < rate) return;
         s.stock[pid][s.tradeFrom] -= rate;
         s.stock[pid][payload]++;
-        s.notices[pid] = `\u041E\u0431\u043C\u0435\u043D: ${rate} ${LABEL[s.tradeFrom]} \u2192 1 ${LABEL[payload]}`;
+        s.notices[pid] = `${tr(s, "\u041E\u0431\u043C\u0435\u043D", "Trade")}: ${rate} ${resLabel(s, s.tradeFrom)} \u2192 1 ${resLabel(s, payload)}`;
         s.tradeFrom = null;
         s.menu = null;
         return;
@@ -693,12 +717,12 @@
         if (typeof id !== "string" || !BUILDS.includes(kind)) return;
         const buildKind = kind;
         if (!construct(s, pid, buildKind, id)) {
-          s.notices[pid] = "\u041F\u043E\u0441\u0442\u0440\u043E\u0439\u043A\u0430 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430: \u043F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0440\u0435\u0441\u0443\u0440\u0441\u044B, \u0434\u043E\u0440\u043E\u0433\u0443 \u0438 \u0440\u0430\u0441\u0441\u0442\u043E\u044F\u043D\u0438\u0435.";
+          s.notices[pid] = tr(s, "\u041F\u043E\u0441\u0442\u0440\u043E\u0439\u043A\u0430 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430: \u043F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0440\u0435\u0441\u0443\u0440\u0441\u044B, \u0434\u043E\u0440\u043E\u0433\u0443 \u0438 \u0440\u0430\u0441\u0441\u0442\u043E\u044F\u043D\u0438\u0435.", "Cannot build: check resources, road, and distance.");
           return;
         }
         const place = buildKind === "road" ? edgeLabel(s, id) : vertexLabel(s, id);
-        s.message = `${playerName(s, pid)}: ${BUILD_LABEL[buildKind]} (${place})`;
-        s.notices[pid] = `\u041F\u043E\u0441\u0442\u0440\u043E\u0435\u043D\u043E: ${BUILD_LABEL[buildKind]} (${place})`;
+        s.message = `${playerName(s, pid)}: ${buildLabel(s, buildKind)} (${place})`;
+        s.notices[pid] = `${tr(s, "\u041F\u043E\u0441\u0442\u0440\u043E\u0435\u043D\u043E", "Built")}: ${buildLabel(s, buildKind)} (${place})`;
         s.page = 0;
         if (!canAfford(s, pid, buildKind) || legalTargets(s, pid, buildKind).length === 0) s.menu = null;
         return;
@@ -717,7 +741,7 @@
         s.freeRoads = 0;
         s.pendingCard = null;
         s.plentyLeft = 0;
-        s.message = `\u0425\u043E\u0434: ${playerName(s, active(s))}. \u0411\u0440\u043E\u0441\u044C\u0442\u0435 \u043A\u0443\u0431\u0438\u043A\u0438.`;
+        s.message = tr(s, `\u0425\u043E\u0434: ${playerName(s, active(s))}. \u0411\u0440\u043E\u0441\u044C\u0442\u0435 \u043A\u0443\u0431\u0438\u043A\u0438.`, `Turn: ${playerName(s, active(s))}. Roll the dice.`);
       }
     },
     render(ctx) {
@@ -733,20 +757,24 @@
         }
         return column([
           text(`${mark(s, pid)} ${playerName(s, pid)}${pid === current ? " \u25C0" : ""}`, { weight: "bold", color: color(s, pid) }),
-          text(`${points(s, pid)} / 10 \u043E\u0447\u043A\u043E\u0432`, { size: "l" }),
-          ...s.dice ? [text(gained ? `\u0414\u043E\u0431\u044B\u0447\u0430: ${gained}` : "\u0414\u043E\u0431\u044B\u0447\u0430: \u2014", { size: "s", weight: gained ? "bold" : "normal", color: gained ? "#51E0C2" : "#AAB6C8" })] : [],
-          text(`\u2302 \u0414\u0435\u0440\u0435\u0432\u043D\u0438: ${settlements} \xB7 \u25A3 \u0413\u043E\u0440\u043E\u0434\u0430: ${cities}`, { size: "s" }),
-          text(`\u{1F6E4} \u041C\u0430\u043A\u0441. \u0434\u043E\u0440\u043E\u0433\u0430: ${longestRoad(s, pid)}`, { size: "s", color: "#B3C8CB" })
+          text(`${points(s, pid)} / 10 ${tr(s, "\u043E\u0447\u043A\u043E\u0432", "VP")}`, { size: "l" }),
+          ...s.dice ? [text(gained ? `${tr(s, "\u0414\u043E\u0431\u044B\u0447\u0430", "Gain")}: ${gained}` : `${tr(s, "\u0414\u043E\u0431\u044B\u0447\u0430", "Gain")}: \u2014`, { size: "s", weight: gained ? "bold" : "normal", color: gained ? "#51E0C2" : "#AAB6C8" })] : [],
+          text(`\u2302 ${tr(s, "\u0414\u0435\u0440\u0435\u0432\u043D\u0438", "Villages")}: ${settlements} \xB7 \u25A3 ${tr(s, "\u0413\u043E\u0440\u043E\u0434\u0430", "Cities")}: ${cities}`, { size: "s" }),
+          text(`\u{1F6E4} ${tr(s, "\u041C\u0430\u043A\u0441. \u0434\u043E\u0440\u043E\u0433\u0430", "Longest road")}: ${longestRoad(s, pid)}`, { size: "s", color: "#B3C8CB" })
         ], { gap: 2 });
       });
       for (const player of ctx.players) players[player.id] = phone(s, player.id, connected);
       return {
         lobby: s.phase === "lobby",
         public: column([
-          text("\u041E\u0421\u0422\u0420\u041E\u0412 \u041F\u041E\u0421\u0415\u041B\u0415\u041D\u0426\u0415\u0412", { size: "xl", weight: "bold" }),
-          text(s.winner ? `\u{1F3C6} ${playerName(s, s.winner)} \u043F\u043E\u0431\u0435\u0436\u0434\u0430\u0435\u0442 \u0441 ${points(s, s.winner)} \u043E\u0447\u043A\u0430\u043C\u0438!` : s.message, { size: "l", color: "#FFD18B" }),
+          text(tr(s, "\u041E\u0421\u0422\u0420\u041E\u0412 \u041F\u041E\u0421\u0415\u041B\u0415\u041D\u0426\u0415\u0412", "SETTLERS ISLE"), { size: "xl", weight: "bold" }),
+          text(s.winner ? `\u{1F3C6} ${playerName(s, s.winner)} ${tr(s, "\u043F\u043E\u0431\u0435\u0436\u0434\u0430\u0435\u0442 \u0441", "wins with")} ${points(s, s.winner)} ${tr(s, "\u043E\u0447\u043A\u0430\u043C\u0438", "VP")}!` : s.message, { size: "l", color: "#FFD18B" }),
           row([board, column(scores, { gap: 12 })], { gap: 20, align: "start" }),
-          text(`\u0411\u0443\u043A\u0432\u0430 \u2014 \u0443\u0447\u0430\u0441\u0442\u043E\u043A \xB7 \u0436\u0435\u0442\u043E\u043D \u2014 \u0434\u043E\u0431\u044B\u0447\u0430 \xB7 \u{1F381} \u0421\u044E\u0440\u043F\u0440\u0438\u0437 \u0432 \u043A\u043E\u043B\u043E\u0434\u0435: ${s.devDeck.length} \xB7 \u0434\u043E\u043C\u0438\u043A \u2014 \u043F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u0435 (1 \u041F\u041E) \xB7 \u0431\u0430\u0448\u043D\u044F \u2014 \u0433\u043E\u0440\u043E\u0434 (2 \u041F\u041E).`, { size: "s", color: "#B3C8CB" })
+          text(tr(
+            s,
+            `\u0411\u0443\u043A\u0432\u0430 \u2014 \u0443\u0447\u0430\u0441\u0442\u043E\u043A \xB7 \u0436\u0435\u0442\u043E\u043D \u2014 \u0434\u043E\u0431\u044B\u0447\u0430 \xB7 \u{1F381} \u0421\u044E\u0440\u043F\u0440\u0438\u0437 \u0432 \u043A\u043E\u043B\u043E\u0434\u0435: ${s.devDeck.length} \xB7 \u0434\u043E\u043C\u0438\u043A \u2014 \u043F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u0435 (1 \u041F\u041E) \xB7 \u0431\u0430\u0448\u043D\u044F \u2014 \u0433\u043E\u0440\u043E\u0434 (2 \u041F\u041E).`,
+            `Letter \u2014 hex \xB7 chit \u2014 roll \xB7 \u{1F381} Surprise deck: ${s.devDeck.length} \xB7 house \u2014 settlement (1 VP) \xB7 tower \u2014 city (2 VP).`
+          ), { size: "s", color: "#B3C8CB" })
         ], { gap: 6 }),
         players
       };

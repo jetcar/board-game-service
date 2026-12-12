@@ -12,6 +12,7 @@ interface PlayerState extends Cell {
   discard: CardId[];
 }
 interface State {
+  language: "ru" | "en";
   players: Record<string, PlayerState>;
   crystals: string[];
   order: string[];
@@ -20,6 +21,8 @@ interface State {
   phase: Phase;
   selectedIndex: number | null;
 }
+
+const tr = (s: State, ru: string, en: string) => (s.language === "en" ? en : ru);
 
 const WIDTH = 5;
 const MAX_ROUNDS = 6;
@@ -34,11 +37,15 @@ const TERRAIN = [
 const CRYSTALS = new Set(["2,1", "0,3", "4,3", "2,4"]);
 const SPAWNS: Cell[] = [{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 1, y: 4 }, { x: 4, y: 4 }];
 const TOKENS = ["🟣", "🔵", "🟠", "🟢"];
-const CARD_INFO: Record<CardId, { title: string; hint: string; icon: string }> = {
-  scout: { title: "Разведка", hint: "1 клетка по прямой", icon: "🧭" },
-  charge: { title: "Рывок", hint: "2 клетки по прямой", icon: "⚡" },
-  shadow: { title: "Тень", hint: "1 клетка по диагонали или прямо", icon: "🌒" },
+const CARD_INFO: Record<CardId, { titleRu: string; titleEn: string; hintRu: string; hintEn: string; icon: string }> = {
+  scout: { titleRu: "Разведка", titleEn: "Scout", hintRu: "1 клетка по прямой", hintEn: "1 orthogonal step", icon: "🧭" },
+  charge: { titleRu: "Рывок", titleEn: "Charge", hintRu: "2 клетки по прямой", hintEn: "2 orthogonal steps", icon: "⚡" },
+  shadow: { titleRu: "Тень", titleEn: "Shadow", hintRu: "1 клетка по диагонали или прямо", hintEn: "1 diagonal or orthogonal step", icon: "🌒" },
 };
+function cardInfo(s: State, card: CardId): { title: string; hint: string; icon: string } {
+  const info = CARD_INFO[card];
+  return { title: tr(s, info.titleRu, info.titleEn), hint: tr(s, info.hintRu, info.hintEn), icon: info.icon };
+}
 
 function shuffledDeck(rng: () => number): CardId[] {
   const deck: CardId[] = ["scout", "charge", "shadow", "scout", "charge", "shadow", "scout", "charge", "shadow"];
@@ -93,7 +100,7 @@ function validMoves(ctx: Ctx<State>, playerId: string, card: CardId): Cell[] {
 
 function activePlayer(ctx: Ctx<State>): string | undefined { return ctx.state.order[ctx.state.activeIndex]; }
 function playerName(ctx: Ctx<State>, id: string): string {
-  return ctx.players.find((p) => p.id === id)?.name ?? ctx.state.players[id]?.name ?? "Игрок";
+  return ctx.players.find((p) => p.id === id)?.name ?? ctx.state.players[id]?.name ?? tr(ctx.state, "Игрок", "Player");
 }
 
 function advanceTurn(ctx: Ctx<State>): void {
@@ -114,7 +121,7 @@ export const game: Game<State> = {
   maxPlayers: 4,
 
   setup(): State {
-    return { players: {}, crystals: [...CRYSTALS], order: [], activeIndex: 0, round: 1, phase: "waiting", selectedIndex: null };
+    return { language: "ru", players: {}, crystals: [...CRYSTALS], order: [], activeIndex: 0, round: 1, phase: "waiting", selectedIndex: null };
   },
 
   onJoin(ctx, player: PlayerInfo) {
@@ -159,6 +166,10 @@ export const game: Game<State> = {
 
   onAction(ctx, action: PlayerAction) {
     const s = ctx.state;
+    if (action.type === "language" && s.phase === "waiting" && (action.payload === "ru" || action.payload === "en")) {
+      s.language = action.payload;
+      return;
+    }
     if (!ctx.playerIds.includes(action.playerId) || activePlayer(ctx) !== action.playerId) return;
     if (s.phase === "choose-card" && action.type === "play-card") {
       const index = Number(action.payload);
@@ -194,7 +205,9 @@ export const game: Game<State> = {
 
   render(ctx): RenderResult {
     const players: Record<string, SceneNode> = {};
-    for (const p of ctx.players) players[p.id] = renderPhone(ctx, p.id);
+    for (const p of ctx.players) {
+      players[p.id] = { ...(renderPhone(ctx, p.id) as Extract<SceneNode, { kind: "column" }>), key: `language:${ctx.state.language}` };
+    }
     return { public: renderTv(ctx), players };
   },
 };
@@ -230,17 +243,32 @@ function renderTv(ctx: Ctx<State>): SceneNode {
     text(`${TOKENS[i]} ${playerName(ctx, id)}`, { weight: id === current ? "bold" : "normal" }),
     text(`💎 ${s.players[id]?.score ?? 0}`, { color: "#F5C451", weight: "bold" }),
   ], { gap: 6 }));
-  const headline = s.phase === "finished" ? "Корона найдена!" : s.phase === "waiting" ? "Ждём игроков" : `Ход: ${currentName}`;
-  const nodes: SceneNode[] = [text("Осколки короны", { size: "xl", weight: "bold" }), text(`${headline} · круг ${Math.min(s.round, MAX_ROUNDS)} / ${MAX_ROUNDS}`, { size: "l" }), ...score, spacer(8), ...boardRows(ctx)];
-  nodes.push(text("🌿 равнина   🌲 лес   🌊 вода   ⛰️ горы   🏛️ руины   💎 кристалл", { size: "s", color: "#AAB6C8" }));
-  nodes.push(text(s.phase === "finished" ? winnerText(ctx) : "Собери 3 кристалла. Вода и горы закрывают путь.", { size: "m", color: "#AAB6C8" }));
+  const headline = s.phase === "finished"
+    ? tr(s, "Корона найдена!", "Crown found!")
+    : s.phase === "waiting"
+      ? tr(s, "Ждём игроков", "Waiting for players")
+      : tr(s, `Ход: ${currentName}`, `Turn: ${currentName}`);
+  const nodes: SceneNode[] = [
+    text(tr(s, "Осколки короны", "Crown Shards"), { size: "xl", weight: "bold" }),
+    text(tr(s, `${headline} · круг ${Math.min(s.round, MAX_ROUNDS)} / ${MAX_ROUNDS}`, `${headline} · round ${Math.min(s.round, MAX_ROUNDS)} / ${MAX_ROUNDS}`), { size: "l" }),
+    ...score,
+    spacer(8),
+    ...boardRows(ctx),
+  ];
+  nodes.push(text(tr(s, "🌿 равнина   🌲 лес   🌊 вода   ⛰️ горы   🏛️ руины   💎 кристалл", "🌿 plain   🌲 forest   🌊 water   ⛰️ mountain   🏛️ ruins   💎 crystal"), { size: "s", color: "#AAB6C8" }));
+  nodes.push(text(s.phase === "finished" ? winnerText(ctx) : tr(s, "Собери 3 кристалла. Вода и горы закрывают путь.", "Collect 3 crystals. Water and mountains block the path."), { size: "m", color: "#AAB6C8" }));
   return column(nodes, { gap: 8 });
 }
 
 function winnerText(ctx: Ctx<State>): string {
-  const max = Math.max(0, ...ctx.state.order.map((id) => ctx.state.players[id]?.score ?? 0));
-  const winners = ctx.state.order.filter((id) => ctx.state.players[id]?.score === max);
+  const s = ctx.state;
+  const max = Math.max(0, ...s.order.map((id) => s.players[id]?.score ?? 0));
+  const winners = s.order.filter((id) => s.players[id]?.score === max);
   const names = winners.map((id) => playerName(ctx, id));
+  if (s.language === "en") {
+    const crystalWord = max === 1 ? "crystal" : "crystals";
+    return `${names.join(" and ")} — ${max} ${crystalWord}!`;
+  }
   const crystalWord = max === 1 ? "кристалл" : max > 1 && max < 5 ? "кристалла" : "кристаллов";
   return `${names.join(" и ")} — ${max} ${crystalWord}!`;
 }
@@ -248,25 +276,36 @@ function winnerText(ctx: Ctx<State>): string {
 function renderPhone(ctx: Ctx<State>, id: string): SceneNode {
   const s = ctx.state;
   const player = s.players[id];
-  if (!player) return column([text("Играют 4 участника"), text("Ты можешь присоединиться к следующей партии.")], { gap: 12 });
-  if (s.phase === "finished") return column([text("Партия завершена", { size: "l", weight: "bold" }), text(winnerText(ctx))], { gap: 12 });
+  if (!player) return column([text(tr(s, "Играют 4 участника", "4 players are in the match")), text(tr(s, "Ты можешь присоединиться к следующей партии.", "You can join the next match."))], { gap: 12 });
+  if (s.phase === "finished") return column([text(tr(s, "Партия завершена", "Game over"), { size: "l", weight: "bold" }), text(winnerText(ctx))], { gap: 12 });
+  if (s.phase === "waiting") {
+    return column([
+      text(tr(s, "Осколки короны", "Crown Shards"), { size: "xl", weight: "bold" }),
+      text(tr(s, "Нужен ещё один игрок", "Waiting for another player"), { color: "#AAB6C8" }),
+      text(tr(s, "Карты уже готовы. Игра начнётся, когда присоединится второй участник.", "Your cards are ready. The game starts when a second player joins."), { size: "s" }),
+      row([
+        button("Русский", "language", { payload: "ru", variant: s.language === "ru" ? "primary" : "ghost", disabled: s.language === "ru" }),
+        button("English", "language", { payload: "en", variant: s.language === "en" ? "primary" : "ghost", disabled: s.language === "en" }),
+      ], { gap: 8 }),
+    ], { gap: 12 });
+  }
   const isMyTurn = activePlayer(ctx) === id;
-  const children: SceneNode[] = [text(`Твой счёт: ${player.score} 💎`, { size: "l", weight: "bold" })];
+  const children: SceneNode[] = [text(tr(s, `Твой счёт: ${player.score} 💎`, `Your score: ${player.score} 💎`), { size: "l", weight: "bold" })];
   if (!isMyTurn) {
-    children.push(text(s.phase === "waiting" ? "Нужен ещё один игрок" : `Ход игрока ${playerName(ctx, activePlayer(ctx) ?? "")}`, { color: "#AAB6C8" }));
-    children.push(text("Карты остаются у тебя до следующего хода.", { size: "s" }));
+    children.push(text(tr(s, `Ход игрока ${playerName(ctx, activePlayer(ctx) ?? "")}`, `${playerName(ctx, activePlayer(ctx) ?? "")}'s turn`), { color: "#AAB6C8" }));
+    children.push(text(tr(s, "Карты остаются у тебя до следующего хода.", "Your cards stay in hand until your next turn."), { size: "s" }));
     return column(children, { gap: 12 });
   }
   if (s.phase === "choose-move" && s.selectedIndex !== null) {
-    const card = player.hand[s.selectedIndex];
-    children.push(text(`${CARD_INFO[card].icon} ${CARD_INFO[card].title}: выбери клетку`, { size: "l", weight: "bold" }));
-    const options = validMoves(ctx, id, card);
+    const info = cardInfo(s, player.hand[s.selectedIndex]);
+    children.push(text(tr(s, `${info.icon} ${info.title}: выбери клетку`, `${info.icon} ${info.title}: choose a cell`), { size: "l", weight: "bold" }));
+    const options = validMoves(ctx, id, player.hand[s.selectedIndex]);
     for (const cell of options) children.push(button(`${"ABCDE"[cell.x]}${cell.y + 1}  ·  ${terrainIcon(TERRAIN[cell.y][cell.x])}${hasCrystal(ctx, cell) ? " 💎" : ""}`, "move", { payload: key(cell), variant: "primary" }));
     return column(children, { gap: 10 });
   }
-  children.push(text("Выбери карту для хода", { size: "l", weight: "bold" }));
+  children.push(text(tr(s, "Выбери карту для хода", "Choose a card to play"), { size: "l", weight: "bold" }));
   player.hand.forEach((card, index) => {
-    const info = CARD_INFO[card];
+    const info = cardInfo(s, card);
     children.push(button(`${info.icon}  ${info.title} · ${info.hint}`, "play-card", { payload: String(index), variant: "primary" }));
   });
   return column(children, { gap: 12 });

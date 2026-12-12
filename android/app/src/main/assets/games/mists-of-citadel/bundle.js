@@ -972,13 +972,13 @@
     },
     onAction(ctx, a) {
       const s = ctx.state;
+      if (a.type === "language" && s.phase === "lobby" && (a.payload === "ru" || a.payload === "en")) {
+        s.language = a.payload;
+        return;
+      }
       const isHost = s.order[0] === a.playerId;
       if (s.phase === "lobby") {
         if (!isHost) return;
-        if (a.type === "language" && (a.payload === "ru" || a.payload === "en")) {
-          s.language = a.payload;
-          return;
-        }
         if (a.type === "level") {
           const lvl = Number(a.payload);
           if (LEVELS[lvl]) setLevel(s, lvl);
@@ -1153,8 +1153,8 @@
         );
         const langRow = (enabled) => row(
           [
-            button("RU", "language", { payload: "ru", disabled: !enabled, variant: s.language === "ru" ? "primary" : "ghost" }),
-            button("EN", "language", { payload: "en", disabled: !enabled, variant: s.language === "en" ? "primary" : "ghost" })
+            button("\u0420\u0443\u0441\u0441\u043A\u0438\u0439", "language", { payload: "ru", disabled: !enabled, variant: s.language === "ru" ? "primary" : "ghost" }),
+            button("English", "language", { payload: "en", disabled: !enabled, variant: s.language === "en" ? "primary" : "ghost" })
           ],
           { gap: 8, align: "center" }
         );
@@ -1183,7 +1183,7 @@
               ...joined,
               isHost ? button(tr(s, "\u041D\u0430\u0447\u0430\u0442\u044C \u0438\u0433\u0440\u0443", "Start game"), "start", { disabled: s.order.length < game.minPlayers }) : text(tr(s, "\u041E\u0436\u0438\u0434\u0430\u0439\u0442\u0435 \u0441\u0442\u0430\u0440\u0442\u0430 \u043E\u0442 \u0432\u0435\u0434\u0443\u0449\u0435\u0433\u043E", "Waiting for host to start"), { size: "m", color: "#94A3B8" })
             ],
-            { gap: 12, align: "center" }
+            { gap: 12, align: "center", key: `language:${s.language}` }
           );
         }
         return { lobby: true, public: tvLobby, players: players2 };
@@ -1260,7 +1260,7 @@
               text(tr(s, `\u0418\u0433\u0440\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430 \xB7 \u0441\u0447\u0451\u0442 ${s.teamScore}/${s.targetScore}`, `Game over \xB7 score ${s.teamScore}/${s.targetScore}`), { size: "l" }),
               text(s.event, { size: "m", color: "#CBD5E1" })
             ],
-            { gap: 12, align: "center" }
+            { gap: 12, align: "center", key: `language:${s.language}` }
           );
           continue;
         }
@@ -1272,7 +1272,7 @@
               text(tr(s, `\u0422\u0432\u043E\u0438 \u0441\u0442\u0440\u0430\u0436\u0438: ${meeplesAvailable(s, p.id)}/${maxM}`, `Your guards: ${meeplesAvailable(s, p.id)}/${maxM}`), { size: "m" }),
               ...s.event ? [text(s.event, { size: "s", color: "#7DD3FC" })] : []
             ],
-            { gap: 10, align: "center" }
+            { gap: 10, align: "center", key: `language:${s.language}` }
           );
           continue;
         }
@@ -1306,7 +1306,7 @@
               const tags = [];
               if (optInfo?.closesMist) tags.push(tr(s, "\u2728 \u0437\u0430\u043A\u0440\u043E\u0435\u0442 \u0442\u0443\u043C\u0430\u043D", "\u2728 closes mist"));
               else if ((optInfo?.ghostsAdded ?? 0) > 0) tags.push(`\u{1F47B}+${optInfo.ghostsAdded}`);
-              if ((optInfo?.scoreHint ?? 0) > 0) tags.push(`+${optInfo.scoreHint} \u043E\u0447.`);
+              if ((optInfo?.scoreHint ?? 0) > 0) tags.push(tr(s, `+${optInfo.scoreHint} \u043E\u0447.`, `+${optInfo.scoreHint} pts`));
               const tagSuffix = tags.length ? ` \xB7 ${tags.join(" ")}` : "";
               children.push(
                 text(
@@ -1404,7 +1404,7 @@
           children.push(button(tr(s, `\u0412\u0437\u044F\u0442\u044C +${item.points} \u043E\u0447\u043A\u043E\u0432 \u043A\u043E\u043C\u0430\u043D\u0434\u0435`, `Take +${item.points} team points`), "score-points"));
           children.push(button(tr(s, `\u0418\u0437\u0433\u043D\u0430\u0442\u044C \u0434\u043E 3 \u043F\u0440\u0438\u0437\u0440\u0430\u043A\u043E\u0432 (\u043D\u0430 \u043F\u043E\u043B\u0435 ${ghostsOnBoard})`, `Banish up to 3 ghosts (${ghostsOnBoard} on board)`), "banish-ghosts", { variant: "ghost" }));
         }
-        players[p.id] = column(children, { gap: 10, align: "center" });
+        players[p.id] = column(children, { gap: 10, align: "center", key: `language:${s.language}` });
       }
       return { lobby: false, public: tvScene, players };
     }

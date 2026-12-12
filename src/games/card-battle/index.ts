@@ -22,7 +22,10 @@ interface State {
   order: string[];
   phase: "playing" | "revealed";
   roundWinner: string | null;
+  language: "ru" | "en";
 }
+
+const tr = (s: State, ru: string, en: string) => (s.language === "en" ? en : ru);
 
 function rankLabel(rank: number): string {
   if (rank === 14) return "A";
@@ -51,7 +54,7 @@ export const game: Game<State> = {
   maxPlayers: 8,
 
   setup() {
-    return { round: 0, players: {}, order: [], phase: "playing", roundWinner: null };
+    return { round: 0, players: {}, order: [], phase: "playing", roundWinner: null, language: "ru" };
   },
 
   onJoin(ctx, player: PlayerInfo) {
@@ -66,6 +69,11 @@ export const game: Game<State> = {
 
   onAction(ctx, action: PlayerAction) {
     const s = ctx.state;
+    if (action.type === "language" && (action.payload === "ru" || action.payload === "en")) {
+      s.language = action.payload;
+      return;
+    }
+    if (!ctx.playerIds.includes(action.playerId)) return;
     if (s.phase !== "playing") return;
     if (ctx.playerCount < 2) return;
     if (action.type !== "reveal") return;
@@ -113,9 +121,11 @@ export const game: Game<State> = {
 function renderPublic(ctx: Ctx<State>): SceneNode {
   const s = ctx.state;
   const children: SceneNode[] = [
-    text("Больше карта", { size: "xl", weight: "bold" }),
+    text(tr(s, "Больше карта", "High Card"), { size: "xl", weight: "bold" }),
     text(
-      s.phase === "playing" ? `Раунд ${s.round + 1} — вскрывайте карты` : `Раунд ${s.round + 1} — результат`,
+      s.phase === "playing"
+        ? tr(s, `Раунд ${s.round + 1} — вскрывайте карты`, `Round ${s.round + 1} — reveal your cards`)
+        : tr(s, `Раунд ${s.round + 1} — результат`, `Round ${s.round + 1} — result`),
       { size: "l" },
     ),
     spacer(8),
@@ -128,7 +138,11 @@ function renderPublic(ctx: Ctx<State>): SceneNode {
     const trophy = s.phase === "revealed" && s.roundWinner === id ? " 🏆" : "";
     children.push(
       row(
-        [text(playerName(ctx, id), { weight: "bold" }), text(shown + trophy, { size: "l" }), text(`очки: ${p.score}`)],
+        [
+          text(playerName(ctx, id), { weight: "bold" }),
+          text(shown + trophy, { size: "l" }),
+          text(tr(s, `очки: ${p.score}`, `score: ${p.score}`)),
+        ],
         { gap: 20 },
       ),
     );
@@ -136,40 +150,67 @@ function renderPublic(ctx: Ctx<State>): SceneNode {
 
   if (s.phase === "playing") {
     children.push(spacer(12));
-    children.push(text("Нажмите «Вскрыть карту» на телефоне", { size: "s", color: "#8b98b8" }));
+    children.push(
+      text(tr(s, "Нажмите «Вскрыть карту» на телефоне", "Tap \"Reveal card\" on your phone"), {
+        size: "s",
+        color: "#8b98b8",
+      }),
+    );
   }
 
-  return column(children, { gap: 12 });
+  return column(children, { gap: 12, key: `language:${s.language}` });
 }
 
 function renderPhone(ctx: Ctx<State>, id: string): SceneNode {
   const s = ctx.state;
   const p = s.players[id];
   const children: SceneNode[] = [
+    row(
+      [
+        button("Русский", "language", { payload: "ru", disabled: s.language === "ru" }),
+        button("English", "language", { payload: "en", disabled: s.language === "en" }),
+      ],
+      { gap: 8 },
+    ),
     text(playerName(ctx, id), { size: "l", weight: "bold" }),
-    text(`Очки: ${p.score}`),
+    text(tr(s, `Очки: ${p.score}`, `Score: ${p.score}`)),
   ];
 
   if (s.phase === "playing") {
     if (!p.revealed) {
-      children.push(text(`Твоя карта: ${p.card?.label ?? "?"}${p.card?.suit ?? ""}`, { size: "xl", weight: "bold" }));
-      children.push(button("Вскрыть карту", "reveal", { variant: "primary" }));
+      children.push(
+        text(
+          tr(
+            s,
+            `Твоя карта: ${p.card?.label ?? "?"}${p.card?.suit ?? ""}`,
+            `Your card: ${p.card?.label ?? "?"}${p.card?.suit ?? ""}`,
+          ),
+          { size: "xl", weight: "bold" },
+        ),
+      );
+      children.push(button(tr(s, "Вскрыть карту", "Reveal card"), "reveal", { variant: "primary" }));
     } else {
-      children.push(text("Карта открыта. Ждём остальных…"));
+      children.push(text(tr(s, "Карта открыта. Ждём остальных…", "Card revealed. Waiting for others…")));
     }
   } else {
-    children.push(text(p.card ? `Твоя карта: ${p.card.label}${p.card.suit}` : "—"));
+    children.push(
+      text(
+        p.card
+          ? tr(s, `Твоя карта: ${p.card.label}${p.card.suit}`, `Your card: ${p.card.label}${p.card.suit}`)
+          : "—",
+      ),
+    );
     children.push(
       text(
         s.roundWinner === id
-          ? "Ты выиграл раунд! 🏆"
+          ? tr(s, "Ты выиграл раунд! 🏆", "You won the round! 🏆")
           : s.roundWinner
-            ? `Выиграл: ${playerName(ctx, s.roundWinner)}`
-            : "Ничья",
+            ? tr(s, `Выиграл: ${playerName(ctx, s.roundWinner)}`, `Winner: ${playerName(ctx, s.roundWinner)}`)
+            : tr(s, "Ничья", "Draw"),
       ),
     );
-    children.push(text("Следующий раунд через мгновение…"));
+    children.push(text(tr(s, "Следующий раунд через мгновение…", "Next round in a moment…")));
   }
 
-  return column(children, { gap: 12 });
+  return column(children, { gap: 12, key: `language:${s.language}` });
 }

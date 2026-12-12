@@ -17,6 +17,7 @@ export type State = {
   notices: Record<string, string>; lastGain: Record<string, Partial<Stock>>; menu: Build | "trade" | "dev" | null; page: number; tradeFrom: Resource | null;
   devDeck: DevCard[]; devCards: Record<string, DevCard[]>; vpCards: Record<string, number>;
   freeRoads: number; pendingCard: "plenty" | "monopoly" | null; plentyLeft: number; robber: string;
+  language: "ru" | "en";
 };
 export const COSTS: Record<Build, Partial<Stock>> = {
   road: { wood: 1, brick: 1 }, settlement: { wood: 1, brick: 1, grain: 1, wool: 1 }, city: { grain: 2, ore: 3 },
@@ -278,5 +279,6 @@ export function startIsland(s: State, rng: () => number = () => 0.5): void {
       if (hex.terrain !== "desert") s.stock[pid][hex.terrain]++;
     }
   }
-  s.phase = "roll"; s.message = "Остров заселён. Бросьте два кубика.";
+  s.phase = "roll";
+  s.message = s.language === "en" ? "Island settled. Roll two dice." : "Остров заселён. Бросьте два кубика.";
 }

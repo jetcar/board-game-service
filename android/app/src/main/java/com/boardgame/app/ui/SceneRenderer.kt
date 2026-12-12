@@ -762,13 +762,24 @@ private fun drawSettlersBoard(
         paint.textAlign = Paint.Align.CENTER
         paint.isFakeBoldText = true
         paint.textSize = radius * 0.17f
-        val resTag = when (port.resource) {
-            "wood" -> "ЛЕС"
-            "brick" -> "ГЛН"
-            "grain" -> "ЗРН"
-            "wool" -> "ОВЦ"
-            "ore" -> "РУД"
-            else -> "?"
+        val resTag = if (board.language == "en") {
+            when (port.resource) {
+                "wood" -> "WOOD"
+                "brick" -> "BRK"
+                "grain" -> "GRAIN"
+                "wool" -> "WOOL"
+                "ore" -> "ORE"
+                else -> "?"
+            }
+        } else {
+            when (port.resource) {
+                "wood" -> "ЛЕС"
+                "brick" -> "ГЛН"
+                "grain" -> "ЗРН"
+                "wool" -> "ОВЦ"
+                "ore" -> "РУД"
+                else -> "?"
+            }
         }
         canvas.drawText("${port.rate}:1", px, py - radius * 0.01f, paint)
         paint.textSize = radius * 0.125f

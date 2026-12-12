@@ -192,6 +192,22 @@ assert.ok(finalState.turnsPlayed >= 80, `expected long full-deck game, played ${
   assert.equal(firstRowCount, 24, "TV board expands to 24 columns (-3..20 including 1-cell empty ring)");
 }
 
+// 7. Language switch in lobby (host and phone)
+{
+  const langRt = g.__createRuntime(11);
+  const p1 = langRt.addPlayer("Alice");
+  assert.equal(langRt.getState().language, "ru", "defaults to ru");
+  langRt.dispatch({ playerId: "host", type: "language", payload: "en" });
+  assert.equal(langRt.getState().language, "en", "host can switch language to en");
+  const enSnap = langRt.snapshot();
+  assert.equal(enSnap.players?.[p1]?.key, "language:en", "phone root node has language:en key");
+  assert.ok(JSON.stringify(enSnap.public).includes("Mists of the Citadel"), "TV lobby translates to English");
+  assert.ok(JSON.stringify(enSnap.players?.[p1]).includes("Start game"), "phone lobby translates to English");
+  langRt.dispatch({ playerId: p1, type: "language", payload: "ru" });
+  assert.equal(langRt.getState().language, "ru", "player can switch back to ru");
+  assert.equal(langRt.snapshot().players?.[p1]?.key, "language:ru", "phone root node updates key to language:ru");
+}
+
 console.log(
   `mists-of-citadel.smoke: OK (${finalState.outcome}, score=${finalState.teamScore}/${finalState.targetScore}, turns=${finalState.turnsPlayed}, mistsClosed=${finalState.mistsClosed}, ghostsCleared=${finalState.ghostsCleared})`,
 );

@@ -11,6 +11,7 @@ interface Question {
 
 interface State {
   phase: "voting" | "revealed" | "finished";
+  language: "ru" | "en";
   round: number;
   scores: Record<string, number>;
   votes: Partial<Record<string, Option>>;
@@ -18,6 +19,8 @@ interface State {
   counts: { A: number; B: number };
   questions: Question[];
 }
+
+const tr = (s: State, ru: string, en: string) => (s.language === "en" ? en : ru);
 
 const TOTAL_ROUNDS = 3;
 const REVEAL_MS = 2500;
@@ -29,6 +32,15 @@ const QUESTIONS: Question[] = [
   { prompt: "Лето или зима?", a: "Лето", b: "Зима" },
   { prompt: "Море или горы?", a: "Море", b: "Горы" },
   { prompt: "Утро или вечер?", a: "Утро", b: "Вечер" },
+];
+
+const QUESTIONS_EN: Question[] = [
+  { prompt: "Cats or dogs?", a: "Cats", b: "Dogs" },
+  { prompt: "Tea or coffee?", a: "Tea", b: "Coffee" },
+  { prompt: "Pizza or sushi?", a: "Pizza", b: "Sushi" },
+  { prompt: "Summer or winter?", a: "Summer", b: "Winter" },
+  { prompt: "Sea or mountains?", a: "Sea", b: "Mountains" },
+  { prompt: "Morning or evening?", a: "Morning", b: "Evening" },
 ];
 
 function isOption(v: unknown): v is Option {
@@ -54,6 +66,7 @@ export const game: Game<State> = {
   setup(): State {
     return {
       phase: "voting",
+      language: "ru",
       round: 0,
       scores: {},
       votes: {},
@@ -70,6 +83,11 @@ export const game: Game<State> = {
 
   onAction(ctx, action: PlayerAction) {
     const s = ctx.state;
+    if (action.type === "language" && (action.payload === "ru" || action.payload === "en")) {
+      s.language = action.payload;
+      s.questions = action.payload === "en" ? QUESTIONS_EN : QUESTIONS;
+      return;
+    }
     if (s.phase !== "voting") return;
     if (action.type !== "vote") return;
     if (!isOption(action.payload)) return;
@@ -129,31 +147,33 @@ function renderPublic(ctx: Ctx<State>): SceneNode {
   if (s.phase === "finished") return renderFinished(ctx);
 
   const q = questionFor(s);
-  const roundLabel = `Раунд ${s.round + 1} из ${TOTAL_ROUNDS}`;
+  const roundLabel = tr(s, `Раунд ${s.round + 1} из ${TOTAL_ROUNDS}`, `Round ${s.round + 1} of ${TOTAL_ROUNDS}`);
 
   if (s.phase === "voting") {
     const voted = ctx.playerIds.filter((id) => s.votes[id] !== undefined).length;
     return column(
       [
-        text("Угадай большинство", { size: "xl", weight: "bold" }),
+        text(tr(s, "Угадай большинство", "Guess the Majority"), { size: "xl", weight: "bold" }),
         text(roundLabel, { size: "l" }),
         spacer(8),
         text(q.prompt, { size: "l", weight: "bold" }),
         text(`A: ${q.a}`, { size: "m" }),
         text(`B: ${q.b}`, { size: "m" }),
         spacer(12),
-        text(`голосуют: ${voted}/${ctx.playerCount}`, { size: "m" }),
+        text(tr(s, `голосуют: ${voted}/${ctx.playerCount}`, `voted: ${voted}/${ctx.playerCount}`), { size: "m" }),
       ],
       { gap: 12 },
     );
   }
 
   const winnerLabel =
-    s.majority === null ? "Ничья" : `Победило: ${s.majority === "A" ? q.a : q.b}`;
+    s.majority === null
+      ? tr(s, "Ничья", "Draw")
+      : tr(s, `Победило: ${s.majority === "A" ? q.a : q.b}`, `Winner: ${s.majority === "A" ? q.a : q.b}`);
   return column(
     [
-      text("Угадай большинство", { size: "xl", weight: "bold" }),
-      text(`${roundLabel} — результат`, { size: "l" }),
+      text(tr(s, "Угадай большинство", "Guess the Majority"), { size: "xl", weight: "bold" }),
+      text(tr(s, `${roundLabel} — результат`, `${roundLabel} — result`), { size: "l" }),
       spacer(8),
       text(q.prompt, { size: "l", weight: "bold" }),
       row([text(`A: ${q.a}`, { size: "m" }), text(String(s.counts.A), { size: "xl", weight: "bold" })], { gap: 12 }),
@@ -169,15 +189,21 @@ function renderFinished(ctx: Ctx<State>): SceneNode {
   const s = ctx.state;
   const sorted = [...ctx.players].sort((x, y) => (s.scores[y.id] ?? 0) - (s.scores[x.id] ?? 0));
   const rows = sorted.map((p) =>
-    row([text(p.name, { weight: "bold" }), text(`очки: ${s.scores[p.id] ?? 0}`, { size: "l" })], { gap: 12 }),
+    row(
+      [
+        text(p.name, { weight: "bold" }),
+        text(tr(s, `очки: ${s.scores[p.id] ?? 0}`, `score: ${s.scores[p.id] ?? 0}`), { size: "l" }),
+      ],
+      { gap: 12 },
+    ),
   );
   return column(
     [
-      text("Угадай большинство", { size: "xl", weight: "bold" }),
-      text("Итоги", { size: "l", weight: "bold" }),
+      text(tr(s, "Угадай большинство", "Guess the Majority"), { size: "xl", weight: "bold" }),
+      text(tr(s, "Итоги", "Results"), { size: "l", weight: "bold" }),
       ...rows,
       spacer(12),
-      text("Игра окончена", { size: "l", weight: "bold" }),
+      text(tr(s, "Игра окончена", "Game over"), { size: "l", weight: "bold" }),
     ],
     { gap: 12 },
   );
@@ -190,8 +216,15 @@ function renderPhone(ctx: Ctx<State>, id: string): SceneNode {
   const q = questionFor(s);
   const myVote = s.votes[id];
   const children: SceneNode[] = [
+    row(
+      [
+        button("Русский", "language", { payload: "ru", disabled: s.language === "ru" }),
+        button("English", "language", { payload: "en", disabled: s.language === "en" }),
+      ],
+      { gap: 8 },
+    ),
     text(playerName(ctx, id), { size: "l", weight: "bold" }),
-    text(`Очки: ${s.scores[id] ?? 0}`, { size: "m" }),
+    text(tr(s, `Очки: ${s.scores[id] ?? 0}`, `Score: ${s.scores[id] ?? 0}`), { size: "m" }),
     spacer(4),
     text(q.prompt, { size: "l", weight: "bold" }),
   ];
@@ -201,7 +234,11 @@ function renderPhone(ctx: Ctx<State>, id: string): SceneNode {
       children.push(button(`A: ${q.a}`, "vote", { variant: "primary", payload: "A" }));
       children.push(button(`B: ${q.b}`, "vote", { variant: "primary", payload: "B" }));
     } else {
-      children.push(text(`Твой выбор: ${myVote === "A" ? q.a : q.b}`, { weight: "bold" }));
+      children.push(
+        text(tr(s, `Твой выбор: ${myVote === "A" ? q.a : q.b}`, `Your pick: ${myVote === "A" ? q.a : q.b}`), {
+          weight: "bold",
+        }),
+      );
       children.push(button(`A: ${q.a}`, "vote", { variant: "ghost", payload: "A", disabled: true }));
       children.push(button(`B: ${q.b}`, "vote", { variant: "ghost", payload: "B", disabled: true }));
     }
@@ -209,15 +246,15 @@ function renderPhone(ctx: Ctx<State>, id: string): SceneNode {
     children.push(text(`A: ${q.a} — ${s.counts.A}`, { size: "m" }));
     children.push(text(`B: ${q.b} — ${s.counts.B}`, { size: "m" }));
     if (s.majority === null) {
-      children.push(text("Ничья — никто не получает очко"));
+      children.push(text(tr(s, "Ничья — никто не получает очко", "Draw — nobody scores")));
     } else if (myVote === s.majority) {
-      children.push(text("Ты угадал большинство! +1", { weight: "bold" }));
+      children.push(text(tr(s, "Ты угадал большинство! +1", "You guessed the majority! +1"), { weight: "bold" }));
     } else {
-      children.push(text("Ты не угадал большинство"));
+      children.push(text(tr(s, "Ты не угадал большинство", "You missed the majority")));
     }
   }
 
-  return column(children, { gap: 12 });
+  return column(children, { gap: 12, key: `language:${s.language}` });
 }
 
 function renderPhoneFinished(ctx: Ctx<State>, id: string): SceneNode {
@@ -225,20 +262,23 @@ function renderPhoneFinished(ctx: Ctx<State>, id: string): SceneNode {
   const sorted = [...ctx.players].sort((x, y) => (s.scores[y.id] ?? 0) - (s.scores[x.id] ?? 0));
   const rows = sorted.map((p) =>
     row(
-      [text(p.name, { weight: p.id === id ? "bold" : "normal" }), text(`очки: ${s.scores[p.id] ?? 0}`)],
+      [
+        text(p.name, { weight: p.id === id ? "bold" : "normal" }),
+        text(tr(s, `очки: ${s.scores[p.id] ?? 0}`, `score: ${s.scores[p.id] ?? 0}`)),
+      ],
       { gap: 12 },
     ),
   );
   return column(
     [
       text(playerName(ctx, id), { size: "l", weight: "bold" }),
-      text(`Твой итог: ${s.scores[id] ?? 0} очков`, { size: "l" }),
+      text(tr(s, `Твой итог: ${s.scores[id] ?? 0} очков`, `Your total: ${s.scores[id] ?? 0} points`), { size: "l" }),
       spacer(4),
-      text("Итоги", { size: "l", weight: "bold" }),
+      text(tr(s, "Итоги", "Results"), { size: "l", weight: "bold" }),
       ...rows,
       spacer(8),
-      text("Игра окончена", { weight: "bold" }),
+      text(tr(s, "Игра окончена", "Game over"), { weight: "bold" }),
     ],
-    { gap: 12 },
+    { gap: 12, key: `language:${s.language}` },
   );
 }

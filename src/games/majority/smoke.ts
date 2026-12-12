@@ -38,4 +38,14 @@ s = rt.getState();
 assert.equal(s.round, 1, "round incremented");
 assert.equal(s.phase, "voting", "phase returned to voting");
 
+// Host can switch language to English and back to Russian.
+rt.dispatch({ playerId: "host", type: "language", payload: "en" });
+assert.equal(rt.getState().language, "en");
+const enSnap = rt.snapshot();
+assert.ok(JSON.stringify(enSnap.public).includes("Guess the Majority"), "public scene translated to English");
+assert.ok(JSON.stringify(enSnap.public).includes("Tea or coffee?"), "questions translated to English");
+assert.equal((enSnap.players?.[p1] as { key?: string } | undefined)?.key, "language:en", "player root key reflects language");
+rt.dispatch({ playerId: p1, type: "language", payload: "ru" });
+assert.equal(rt.getState().language, "ru");
+
 console.log("majority.smoke: OK");

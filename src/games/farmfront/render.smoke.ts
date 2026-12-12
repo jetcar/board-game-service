@@ -115,3 +115,21 @@ console.log('farmfront bundle/render smoke: metadata, assets, setup controls, pr
   assert.equal(r.getState().order.length, count, 'cannot add a bot after start');
   console.log('Farmfront TV bot controls: ownership, capacity, manual start and private scenes OK');
 }
+
+// Language switch in lobby (host and phone)
+{
+  const lr = vm.runInContext('__createRuntime(914)', sandbox) as GameRuntime<State>;
+  const owner = lr.addPlayer('Alice');
+  assert.equal(lr.getState().language, 'ru');
+  assert.equal((lr.snapshot().players![owner] as { key?: string }).key, 'language:ru');
+  lr.dispatch({ playerId: 'host', type: 'language', payload: 'en' });
+  assert.equal(lr.getState().language, 'en');
+  const snap = lr.snapshot();
+  assert.equal((snap.players![owner] as { key?: string }).key, 'language:en');
+  assert.ok(textOf(snap.public).includes('Start game'));
+  assert.ok(textOf(snap.players![owner]!).includes('GATHER 3–4 PLAYERS'));
+  lr.dispatch({ playerId: owner, type: 'language', payload: 'ru' });
+  assert.equal(lr.getState().language, 'ru');
+  assert.equal((lr.snapshot().players![owner] as { key?: string }).key, 'language:ru');
+}
+

@@ -277,4 +277,15 @@ assert.equal(rob.s.stock[rob.ids[1]].ore, 1);
 const blockedGain = produce(rob.s, 6);
 assert.equal(blockedGain[rob.ids[1]], undefined, "robber blocks production on its hex");
 
+// Language toggle (RU -> EN)
+const enRuntime = globals.__createRuntime(1);
+const enIds = [enRuntime.addPlayer("Alice"), enRuntime.addPlayer("Bob"), enRuntime.addPlayer("Cara")];
+dispatch(enRuntime, enIds[0], "language", "en");
+assert.equal(enRuntime.getState().language, "en");
+dispatch(enRuntime, enIds[0], "start");
+const enSnap = enRuntime.snapshot();
+assert.ok(JSON.stringify(enSnap.public).includes("SETTLERS ISLE"));
+assert.ok(JSON.stringify(enSnap.players?.[enIds[0]]).includes("Roll two dice"));
+assert.equal((enSnap.players?.[enIds[0]] as { key?: string }).key, "language:en");
+
 console.log("settlers-isle smoke: topology, setup, production, legality, costs, privacy, trade, turns and 10-point victory: ok");

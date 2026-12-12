@@ -285,8 +285,8 @@
       ...host ? [
         text(tr(s, "\u042F\u0437\u044B\u043A \u0438\u0433\u0440\u044B", "Game language")),
         row([
-          button("English", "language", { payload: { language: "en" }, disabled: s.language === "en" }),
-          button("\u0420\u0443\u0441\u0441\u043A\u0438\u0439", "language", { payload: { language: "ru" }, disabled: s.language === "ru" })
+          button("English", "language", { payload: "en", disabled: s.language === "en" }),
+          button("\u0420\u0443\u0441\u0441\u043A\u0438\u0439", "language", { payload: "ru", disabled: s.language === "ru" })
         ], { gap: 8 }),
         button(tr(s, "\u041D\u0430\u0447\u0430\u0442\u044C \u0441 \u0438\u0433\u0440\u043E\u043A\u0430\u043C\u0438", "Start with players"), "start", { disabled: ctx.playerCount < 2 || ctx.playerCount > 4 }),
         button(tr(s, "\u0418\u0433\u0440\u0430\u0442\u044C \u0441 \u0431\u043E\u0442\u043E\u043C", "Play with a bot"), "start-bot", { disabled: ctx.playerCount < 1 || ctx.playerCount > 3 })
@@ -421,15 +421,12 @@ ${s.floorLoot[car].length} loot items`),
     }),
     onAction(ctx, action) {
       const s = ctx.state;
-      if (!ctx.playerIds.includes(action.playerId)) return;
-      if (action.type === "language") {
-        if (s.phase !== "lobby" || ctx.playerIds[0] !== action.playerId) return;
-        const payload2 = action.payload;
-        if (!payload2 || typeof payload2 !== "object" || !("language" in payload2) || payload2.language !== "en" && payload2.language !== "ru") return;
-        s.language = payload2.language;
+      if (action.type === "language" && s.phase === "lobby" && (action.payload === "ru" || action.payload === "en")) {
+        s.language = action.payload;
         s.event = tr(s, "\u0421\u043E\u0431\u0435\u0440\u0438\u0442\u0435 \u0431\u0430\u043D\u0434\u0438\u0442\u043E\u0432.", "Gather your bandits.");
         return;
       }
+      if (!ctx.playerIds.includes(action.playerId)) return;
       if ((s.phase === "lobby" || s.phase === "finished") && (action.type === "start" || action.type === "start-bot")) {
         const withBot = action.type === "start-bot";
         if (ctx.playerIds[0] !== action.playerId || ctx.playerCount < (withBot ? 1 : 2) || ctx.playerCount > (withBot ? 3 : 4)) return;

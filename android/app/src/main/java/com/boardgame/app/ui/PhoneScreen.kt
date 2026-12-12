@@ -78,6 +78,8 @@ private fun parseJoinContent(content: String): JoinLink? {
 @Composable
 fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
     val context = LocalContext.current
+    var lang by remember { mutableStateOf(AppLang.load(context)) }
+    val t = { ru: String, en: String -> AppStrings.tr(lang, ru, en) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val preferences = remember(context) { context.getSharedPreferences("player-profile", Context.MODE_PRIVATE) }
     val clientToken = remember(preferences) {
@@ -129,11 +131,11 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
             uri = if (cleanHost.isNotBlank()) "ws://$cleanHost" else effectiveRelay,
             relayUri = effectiveRelay,
             roomCode = cleanRoom,
-            name = name.trim().ifBlank { "Игрок" },
+            name = name.trim().ifBlank { t("Игрок", "Player") },
             onScene = { scene -> mainHandler.post { if (attempt == connectionAttempt) { sceneJson = scene.toString(); error = null; stage = "playing" } } },
             onAssets = { assets -> mainHandler.post { if (attempt == connectionAttempt) assetJson = assets.keys().asSequence().associateWith { assets.optString(it) } } },
             onError = { e -> mainHandler.post { if (attempt == connectionAttempt) { error = e; stage = "join" } } },
-            onHostLeft = { mainHandler.post { if (attempt == connectionAttempt) { stage = "join"; sceneJson = null; error = "Связь с ТВ прервалась. Нажмите «Вернуться в игру»." } } },
+            onHostLeft = { mainHandler.post { if (attempt == connectionAttempt) { stage = "join"; sceneJson = null; error = t("Связь с ТВ прервалась. Нажмите «Вернуться в игру».", "Lost connection to TV. Tap Rejoin game.") } } },
             token = clientToken,
         )
         client = c
@@ -142,7 +144,7 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
         } catch (_: Exception) {
             client?.close()
             stage = "join"
-            error = "Не удалось подключиться. Проверьте адрес ТВ и код комнаты."
+            error = t("Не удалось подключиться. Проверьте адрес ТВ и код комнаты.", "Failed to connect. Check TV address and room code.")
         }
     }
 
@@ -154,7 +156,7 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
                 room = link.room
                 connectToRoom(link.host, link.room, link.relay)
             } else {
-                error = "Не удалось распознать QR"
+                error = t("Не удалось распознать QR", "Could not read QR code")
             }
         }
     }
@@ -199,7 +201,19 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
         ) {
-            ScreenHeading("Присоединиться\nк игре", "Отсканируй QR-код на телевизоре", onBack)
+            androidx.compose.foundation.layout.Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                verticalAlignment = androidx.compose.ui.Alignment.Top,
+            ) {
+                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+                    ScreenHeading(t("Присоединиться\nк игре", "Join\nthe game"), t("Отсканируй QR-код на телевизоре", "Scan the QR code on your TV"), onBack)
+                }
+                OutlinedButton(onClick = {
+                    lang = if (lang == AppLang.RU) AppLang.EN else AppLang.RU
+                    AppLang.save(context, lang)
+                }) { Text(lang.label) }
+            }
             PanelCard {
                 Column(
                     Modifier.fillMaxWidth().padding(18.dp),
@@ -211,8 +225,8 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
                             name = it
                             preferences.edit().putString("name", it).apply()
                         },
-                        label = { Text("Имя") },
-                        placeholder = { Text("Твоё имя") },
+                        label = { Text(t("Имя", "Name")) },
+                        placeholder = { Text(t("Твоё имя", "Your name")) },
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
@@ -229,7 +243,7 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
                         contentColor = MaterialTheme.colorScheme.onSecondary,
                     ),
                 ) {
-                    Text("↩  Вернуться в игру ($room)")
+                    Text(t("↩  Вернуться в игру ($room)", "↩  Rejoin game ($room)"))
                 }
             }
             Button(
@@ -237,10 +251,10 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
                 modifier = Modifier.fillMaxWidth().height(56.dp),
                 shape = RoundedCornerShape(18.dp),
             ) {
-                Text("▦   Сканировать QR и войти")
+                Text(t("▦   Сканировать QR и войти", "▦   Scan QR to join"))
             }
             OutlinedButton(onClick = { showManualAddress = !showManualAddress }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (showManualAddress) "Скрыть ручное подключение" else "Подключиться вручную")
+                Text(if (showManualAddress) t("Скрыть ручное подключение", "Hide manual join") else t("Подключиться вручную", "Enter room manually"))
             }
             if (showManualAddress) {
                 PanelCard {
@@ -251,8 +265,8 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
                         OutlinedTextField(
                             value = host,
                             onValueChange = { host = it },
-                            label = { Text("Хост / адрес (необязательно для relay)") },
-                            placeholder = { Text("Например, 192.168.1.10:8081") },
+                            label = { Text(t("Хост / адрес (необязательно для relay)", "Host / address (optional for relay)")) },
+                            placeholder = { Text(t("Например, 192.168.1.10:8081", "e.g. 192.168.1.10:8081")) },
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
@@ -260,8 +274,8 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
                         OutlinedTextField(
                             value = room,
                             onValueChange = { room = it.uppercase() },
-                            label = { Text("Код комнаты") },
-                            placeholder = { Text("Например, DBPC") },
+                            label = { Text(t("Код комнаты", "Room code")) },
+                            placeholder = { Text(t("Например, DBPC", "e.g. DBPC")) },
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
@@ -276,7 +290,7 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
                                 contentColor = MaterialTheme.colorScheme.onSecondary,
                             ),
                         ) {
-                            Text("Подключиться")
+                            Text(t("Подключиться", "Connect"))
                         }
                     }
                 }
@@ -289,9 +303,9 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
         }
     } else if (stage == "connecting") {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
-            ScreenHeading("Подключение к комнате", null, leaveSession)
-            Text("Ждём ответ телевизора…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedButton(onClick = leaveSession, modifier = Modifier.fillMaxWidth()) { Text("Отменить") }
+            ScreenHeading(t("Подключение к комнате", "Connecting to room"), null, leaveSession)
+            Text(t("Ждём ответ телевизора…", "Waiting for TV…"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(onClick = leaveSession, modifier = Modifier.fillMaxWidth()) { Text(t("Отменить", "Cancel")) }
         }
     } else {
         val parsedScene = remember(sceneJson) { sceneJson?.let(SceneJson::parse) }
@@ -299,11 +313,12 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
         ) {
-            ScreenHeading(if (sceneJson?.let { JSONObject(it).optString("key") } == "language:en") "Player screen" else "План игрока", null, leaveSession)
+            val sceneLangEn = sceneJson?.let { JSONObject(it).optString("key") } == "language:en"
+            ScreenHeading(if (sceneLangEn || lang == AppLang.EN) "Player screen" else "План игрока", null, leaveSession)
             PanelCard {
                 Column(Modifier.fillMaxWidth().padding(10.dp)) {
                     parsedScene?.let { Scene(it, { action, payload -> client?.action(action, payload) }, assetJson) }
-                        ?: Text("Подключение…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        ?: Text(t("Подключение…", "Connecting…"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

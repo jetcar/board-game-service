@@ -219,4 +219,22 @@ assert.ok(sandbox.__gameAssets.lootIcons.startsWith("data:image/webp;base64,"), 
   assert.equal(state.bandits[0].car, 2);
   assert.equal(state.bandits[1].car, 1);
 }
+{
+  const runtime = sandbox.__createRuntime(1002);
+  assert.equal(runtime.getState().language, "ru");
+  runtime.dispatch({ playerId: "host", type: "language", payload: "en" });
+  assert.equal(runtime.getState().language, "en", "TV host can set initial language in lobby");
+  const p1 = runtime.addPlayer("Alice");
+  const p2 = runtime.addPlayer("Bob");
+  const lobbySnap = runtime.snapshot();
+  assert.equal((lobbySnap.players?.[p1] as { key?: string } | undefined)?.key, "language:en", "phone root carries language key");
+  assert.ok(JSON.stringify(lobbySnap.public).includes("MIDNIGHT EXPRESS"), "TV renders English lobby title");
+  assert.ok(JSON.stringify(lobbySnap.players?.[p1]).includes("Start with players"), "host phone renders English lobby");
+  runtime.dispatch({ playerId: p1, type: "language", payload: "ru" });
+  assert.equal(runtime.getState().language, "ru", "host player can switch back to ru in lobby");
+  runtime.dispatch({ playerId: p1, type: "language", payload: "en" });
+  assert.equal(runtime.getState().language, "en");
+  runtime.dispatch({ playerId: p1, type: "start" });
+  assert.ok(JSON.stringify(runtime.snapshot().players?.[p2]).includes("Start in the rear car"), "positioning phone renders English");
+}
 console.log("midnight-express smoke: ok (5 rounds, privacy, movement, combat, marshal, scoring, disconnects)");

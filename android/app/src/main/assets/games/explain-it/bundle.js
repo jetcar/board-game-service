@@ -557,12 +557,14 @@
     },
     onAction(ctx, action) {
       const s = ctx.state;
-      if (!ctx.playerIds.includes(action.playerId)) return;
-      const host = s.order[0] === action.playerId;
-      if (action.type === "language" && host && s.phase === "lobby" && (action.payload === "ru" || action.payload === "en")) {
+      if (action.type === "language" && s.phase === "lobby" && (action.payload === "ru" || action.payload === "en")) {
         s.language = action.payload;
+        s.wordDeck = action.payload === "en" ? [...ENGLISH_WORDS] : [...WORDS];
+        s.message = tr(s, "\u0421\u043E\u0431\u0435\u0440\u0438\u0442\u0435 \u0434\u0432\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u044B.", "Gather two teams.");
         return;
       }
+      if (!ctx.playerIds.includes(action.playerId)) return;
+      const host = s.order[0] === action.playerId;
       if (action.type === "start" && s.phase === "lobby" && host && s.order.length >= game.minPlayers) {
         startGame(ctx);
         return;

@@ -47,4 +47,13 @@ assert.equal(s.round, 1);
 assert.equal(s.players[a].revealed, false);
 assert.ok(s.players[a].card, "new card dealt for next round");
 
+// Host can switch language to English and back to Russian.
+rt.dispatch({ playerId: "host", type: "language", payload: "en" });
+assert.equal(rt.getState().language, "en");
+const enSnap = rt.snapshot();
+assert.ok(JSON.stringify(enSnap.public).includes("High Card"), "public scene translated to English");
+assert.equal((enSnap.players?.[a] as { key?: string } | undefined)?.key, "language:en", "player root key reflects language");
+rt.dispatch({ playerId: a, type: "language", payload: "ru" });
+assert.equal(rt.getState().language, "ru");
+
 console.log("smoke: OK");

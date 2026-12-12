@@ -101,6 +101,7 @@ sealed class SceneNode {
         val targets: List<SettlersTarget> = emptyList(),
         val width: Float = 640f,
         val height: Float = 570f,
+        val language: String = "ru",
     ) : SceneNode()
     data class SettlersHex(
         val id: String,

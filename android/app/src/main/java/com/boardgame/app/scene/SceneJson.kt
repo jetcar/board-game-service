@@ -105,6 +105,7 @@ object SceneJson {
             } ?: emptyList(),
             width = optFloat(o, "width") ?: 640f,
             height = optFloat(o, "height") ?: 570f,
+            language = o.optString("language", "ru").takeIf { it == "en" } ?: "ru",
         )
         "meeple" -> SceneNode.Meeple(color = o.optString("color", "#FFFFFF"), role = o.optString("role", "builder"), offsetX = optFloat(o, "offsetX") ?: 0f, offsetY = optFloat(o, "offsetY") ?: 0f)
         "text" -> SceneNode.Text(

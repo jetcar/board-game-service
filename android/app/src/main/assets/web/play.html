@@ -112,6 +112,7 @@
       <span id="room-pill" class="room-pill" hidden></span>
     </div>
     <div class="topbar-actions">
+      <button id="lang-btn" class="mini-btn" type="button">RU</button>
       <a id="open-app-btn" class="mini-btn accent" hidden>В приложение</a>
       <button id="leave-btn" class="mini-btn" hidden>Выйти</button>
     </div>
@@ -119,18 +120,18 @@
 
   <main>
     <section id="join-card" class="card">
-      <h1>Присоединиться к игре</h1>
+      <h1 id="join-title">Присоединиться к игре</h1>
       <p class="muted" id="join-subtitle">Вы играете прямо в браузере — установка приложения не требуется.</p>
       <div id="join-error" class="err" hidden></div>
       <label>
-        Ваше имя
+        <span id="name-label">Ваше имя</span>
         <input id="player-name" type="text" maxlength="24" placeholder="Например, Алекс" autocomplete="name" />
       </label>
       <details id="manual-box">
-        <summary class="muted" style="cursor:pointer;">Параметры комнаты (если без QR)</summary>
+        <summary id="manual-summary" class="muted" style="cursor:pointer;">Параметры комнаты (если без QR)</summary>
         <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px;">
-          <label>Код комнаты<input id="room-input" type="text" maxlength="8" placeholder="AGA5" /></label>
-          <label>Адрес ТВ (host:port)<input id="host-input" type="text" placeholder="192.168.1.50:8081" /></label>
+          <label><span id="room-label">Код комнаты</span><input id="room-input" type="text" maxlength="8" placeholder="AGA5" /></label>
+          <label><span id="host-label">Адрес ТВ (host:port)</span><input id="host-input" type="text" placeholder="192.168.1.50:8081" /></label>
         </div>
       </details>
       <button id="join-btn" class="btn">Войти в комнату</button>
@@ -190,9 +191,88 @@
     const leaveBtn = document.querySelector("#leave-btn");
     const openAppBtn = document.querySelector("#open-app-btn");
     const tryAppBtn = document.querySelector("#try-app-btn");
+    const langBtn = document.querySelector("#lang-btn");
     const joinError = document.querySelector("#join-error");
     const connStatus = document.querySelector("#conn-status");
     const roomPill = document.querySelector("#room-pill");
+
+    const I18N = {
+      ru: {
+        pageTitle: "Присоединиться к игре · ТВ + Телефон",
+        topTitle: "Контроллер игры",
+        openApp: "В приложение",
+        leave: "Выйти",
+        joinTitle: "Присоединиться к игре",
+        joinSubtitle: "Вы играете прямо в браузере — установка приложения не требуется.",
+        nameLabel: "Ваше имя",
+        namePlaceholder: "Например, Алекс",
+        manualSummary: "Параметры комнаты (если без QR)",
+        roomLabel: "Код комнаты",
+        hostLabel: "Адрес ТВ (host:port)",
+        joinBtn: "Войти в комнату",
+        tryApp: "Открыть в установленном приложении",
+        errNoName: "Введите имя игрока.",
+        errNoRoom: "Введите код комнаты с телевизора.",
+        errJoin: "Ошибка подключения к комнате",
+        errUnavailable: "Комната недоступна",
+        errLost: "Связь с телевизором прервана. Нажмите «Войти в комнату» повторно.",
+        errWifi: "Не удалось подключиться к телевизору. Проверьте, что телефон в одной Wi-Fi сети с ТВ.",
+        statusRelay: "Подключаемся через ретранслятор…",
+        statusDirect: (h) => `Подключаемся к ${h}…`,
+      },
+      en: {
+        pageTitle: "Join Game · TV + Phone",
+        topTitle: "Game Controller",
+        openApp: "Open app",
+        leave: "Leave",
+        joinTitle: "Join the game",
+        joinSubtitle: "Play right in your browser — no app install required.",
+        nameLabel: "Your name",
+        namePlaceholder: "e.g. Alex",
+        manualSummary: "Room settings (without QR)",
+        roomLabel: "Room code",
+        hostLabel: "TV address (host:port)",
+        joinBtn: "Join room",
+        tryApp: "Open in installed app",
+        errNoName: "Enter your player name.",
+        errNoRoom: "Enter the room code shown on TV.",
+        errJoin: "Failed to join room",
+        errUnavailable: "Room unavailable",
+        errLost: "Connection to TV lost. Tap Join room to reconnect.",
+        errWifi: "Could not connect to TV. Check that your phone and TV are online.",
+        statusRelay: "Connecting via relay…",
+        statusDirect: (h) => `Connecting to ${h}…`,
+      },
+    };
+    let uiLang = localStorage.getItem("bg-lang") || ((navigator.language || "").toLowerCase().startsWith("ru") ? "ru" : "en");
+    if (uiLang !== "ru" && uiLang !== "en") uiLang = "en";
+    const t = (key, ...args) => {
+      const v = (I18N[uiLang] || I18N.ru)[key];
+      return typeof v === "function" ? v(...args) : v;
+    };
+    function applyUiLang() {
+      document.documentElement.lang = uiLang;
+      document.title = t("pageTitle");
+      document.querySelector("#top-title").textContent = t("topTitle");
+      openAppBtn.textContent = t("openApp");
+      leaveBtn.textContent = t("leave");
+      document.querySelector("#join-title").textContent = t("joinTitle");
+      document.querySelector("#join-subtitle").textContent = t("joinSubtitle");
+      document.querySelector("#name-label").textContent = t("nameLabel");
+      nameInput.placeholder = t("namePlaceholder");
+      document.querySelector("#manual-summary").textContent = t("manualSummary");
+      document.querySelector("#room-label").textContent = t("roomLabel");
+      document.querySelector("#host-label").textContent = t("hostLabel");
+      joinBtn.textContent = t("joinBtn");
+      tryAppBtn.textContent = t("tryApp");
+      langBtn.textContent = uiLang.toUpperCase();
+    }
+    applyUiLang();
+    langBtn.addEventListener("click", () => {
+      uiLang = uiLang === "ru" ? "en" : "ru";
+      localStorage.setItem("bg-lang", uiLang);
+      applyUiLang();
+    });
 
     nameInput.value = localStorage.getItem("bg-player-name") || "";
     if (roomParam) {
@@ -590,7 +670,9 @@
             }
 
             const PORT_COLOR = { wood: "#2e7d44", brick: "#bf5a36", grain: "#d6a82e", wool: "#7ab848", ore: "#708090" };
-            const PORT_TAG = { wood: "ЛЕС", brick: "ГЛН", grain: "ЗРН", wool: "ОВЦ", ore: "РУД" };
+            const PORT_TAG = node.language === "en"
+              ? { wood: "WOOD", brick: "BRK", grain: "GRAIN", wool: "WOOL", ore: "ORE" }
+              : { wood: "ЛЕС", brick: "ГЛН", grain: "ЗРН", wool: "ОВЦ", ore: "РУД" };
             for (const port of node.ports || []) {
               const seg = edgePos.get(port.edge);
               if (!seg) continue;
@@ -760,8 +842,8 @@
       const name = nameInput.value.trim();
       const room = roomInput.value.trim().toUpperCase();
       const directHost = hostInput.value.trim();
-      if (!name) { showError("Введите имя игрока."); return; }
-      if (!room) { showError("Введите код комнаты с телевизора."); return; }
+      if (!name) { showError(t("errNoName")); return; }
+      if (!room) { showError(t("errNoRoom")); return; }
       let clientToken = localStorage.getItem("bg-client-token");
       if (!clientToken) {
         clientToken = (crypto && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -778,7 +860,7 @@
 
       relayMode = useRelay;
       joinBtn.disabled = true;
-      connStatus.textContent = useRelay ? "Подключаемся через ретранслятор…" : `Подключаемся к ${directHost}…`;
+      connStatus.textContent = useRelay ? t("statusRelay") : t("statusDirect", directHost);
 
       const socket = new WebSocket(targetUrl);
       ws = socket;
@@ -815,7 +897,7 @@
           sceneRoot.replaceChildren(renderNode(msg.scene));
         } else if (msg.type === "error") {
           clearTimeout(joinTimer);
-          showError(msg.message || "Ошибка подключения к комнате");
+          showError(msg.message || t("errJoin"));
           joinBtn.disabled = false;
         }
       }
@@ -834,7 +916,7 @@
             handleAppMessage(env.data);
           } else if (env.type === "error") {
             clearTimeout(joinTimer);
-            showError(env.message || "Комната недоступна");
+            showError(env.message || t("errUnavailable"));
             joinBtn.disabled = false;
           }
         } else {
@@ -857,9 +939,9 @@
           playCard.hidden = true;
           joinCard.hidden = false;
           leaveBtn.hidden = true;
-          showError("Связь с телевизором прервана. Нажмите «Войти в комнату» повторно.");
+          showError(t("errLost"));
         } else {
-          showError("Не удалось подключиться к телевизору. Проверьте, что телефон в одной Wi-Fi сети с ТВ.");
+          showError(t("errWifi"));
         }
         connStatus.textContent = "";
       });

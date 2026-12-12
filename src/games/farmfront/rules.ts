@@ -1,5 +1,5 @@
 import type { Ctx, PlayerAction, PlayerInfo } from '../../sdk/types.js';
-import { COSTS, MUTATIONS, RESOURCES, RESOURCE_LABELS, SPECIES, SPIES, type Resource } from './cards.js';
+import { COSTS, MUTATIONS, RESOURCES, RESOURCE_LABELS, RESOURCE_LABELS_EN, SPECIES, SPIES, type Resource } from './cards.js';
 
 export interface Herd { id: string; owner: string; hp: 1 | 2; acted: boolean; origin?: string }
 export interface Region { id: string; q: number; r: number; resource: Resource; starting: boolean; owner: string | null; building: 'barn' | 'armory' | null; herds: Herd[]; humans: number; humanRevealed: boolean; turmoil: boolean }
@@ -9,6 +9,7 @@ export interface Combat { region: string; attacker: string; defender: string | n
 export interface Nuke { region: string; attacker: string; defender: string | null; pocket: boolean; stage: 'defend' | 'damage'; damage: number }
 export interface UI { menu: string; selected: string[]; target?: string; card?: string; payment?: Partial<Record<Resource, number>>; purchase?: string; region?: string; tradeGive?: Resource; tradeWant?: Resource; tradeGiveCount?: number; tradeWantCount?: number }
 export interface State {
+  language: 'ru' | 'en';
   phase: 'lobby' | 'setup' | 'preparation' | 'actions' | 'resources' | 'discard' | 'finished';
   players: Record<string, Player>; order: string[]; turn: number; turnNumber: number; regions: Region[];
   combat: Combat | null; nuke: Nuke | null; retaliation: { pid: string; region: string; attacker: string }[];
@@ -22,7 +23,13 @@ export interface State {
 }
 export interface ActionDescriptor { label: string; type: string; payload?: unknown; disabled?: boolean }
 const emptyResources = (): Record<Resource, number> => ({ wood: 0, brick: 0, wheat: 0, plutonium: 0, weapons: 0 });
-export function createState(): State { return { phase: 'lobby', players: {}, order: [], turn: 0, turnNumber: 0, regions: [], combat: null, nuke: null, retaliation: [], winner: null, log: [], dice: [], deck: [], discard: [], nukiest: null, ui: {}, serial: 0, attacked: [], nuked: [], startOwners: {}, setupBonus: 0, production: [], chosen: [], insecure: [], offers: [], blackmail: null, spawn: [], humanReserve: [] }; }
+export function createState(): State { return { language: 'ru', phase: 'lobby', players: {}, order: [], turn: 0, turnNumber: 0, regions: [], combat: null, nuke: null, retaliation: [], winner: null, log: [], dice: [], deck: [], discard: [], nukiest: null, ui: {}, serial: 0, attacked: [], nuked: [], startOwners: {}, setupBonus: 0, production: [], chosen: [], insecure: [], offers: [], blackmail: null, spawn: [], humanReserve: [] }; }
+export const tr = (s: Pick<State, 'language'>, ru: string, en: string): string => (s.language === 'en' ? en : ru);
+const resLabel = (s: Pick<State, 'language'>, r: Resource): string => (s.language === 'en' ? RESOURCE_LABELS_EN[r] : RESOURCE_LABELS[r]);
+const spyName = (s: Pick<State, 'language'>, kind: string): string => (s.language === 'en' ? SPIES[kind]?.enName ?? kind : SPIES[kind]?.name ?? kind);
+const mutName = (s: Pick<State, 'language'>, m: string): string => (s.language === 'en' ? MUTATIONS[m]?.enName ?? m : MUTATIONS[m]?.name ?? m);
+const mutText = (s: Pick<State, 'language'>, m: string): string => (s.language === 'en' ? MUTATIONS[m]?.enText ?? '' : MUTATIONS[m]?.text ?? '');
+const specName = (s: Pick<State, 'language'>, id: string): string => { const sp = SPECIES.find(x => x.id === id); return sp ? (s.language === 'en' ? sp.en : sp.name) : id; };
 export const active = (s: State): string | null => s.order[s.turn] ?? null;
 export const totalResources = (p: Player): number => RESOURCES.reduce((n, r) => n + p.resources[r], 0);
 export function adjacent(a: Region, b: Region): boolean { const q = a.q - b.q, r = a.r - b.r; return Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) === 1; }
@@ -37,12 +44,12 @@ const sync = (s: State): void => { for (const r of s.regions) if (!r.building &&
 export function points(s: State, pid: string, includeHidden = false): number { const p = s.players[pid]; if (!p) return 0; return p.conquest + owned(s, pid).reduce((n, r) => n + (r.building === 'armory' ? 2 : r.building ? 1 : 0), 0) + Number(s.nukiest === pid) + (includeHidden ? p.spies.filter(c => SPIES[c.kind].vp).length : 0); }
 function checkWinner(s: State): void {
   if (s.phase === 'lobby' || s.phase === 'setup') return;
-  for (const pid of s.order) if (points(s, pid, true) >= 10) { s.winner = pid; s.phase = 'finished'; note(s, `${s.players[pid].name} побеждает: ${points(s, pid, true)} очков!`); return; }
+  for (const pid of s.order) if (points(s, pid, true) >= 10) { s.winner = pid; s.phase = 'finished'; note(s, tr(s, `${s.players[pid].name} побеждает: ${points(s, pid, true)} очков!`, `${s.players[pid].name} wins with ${points(s, pid, true)} VP!`)); return; }
   if (s.combat || s.nuke || s.retaliation.length) return;
   for (const pid of s.order) s.players[pid].eliminated = !owned(s, pid).length;
   const remaining = s.order.filter(pid => !s.players[pid].eliminated);
-  if (!remaining.length) { s.phase = 'finished'; note(s, 'Все фракции уничтожены. Ничья.'); }
-  else if (remaining.length === 1) { s.winner = remaining[0]; s.phase = 'finished'; note(s, 'На поле осталась одна фракция.'); }
+  if (!remaining.length) { s.phase = 'finished'; note(s, tr(s, 'Все фракции уничтожены. Ничья.', 'All factions eliminated. Draw.')); }
+  else if (remaining.length === 1) { s.winner = remaining[0]; s.phase = 'finished'; note(s, tr(s, 'На поле осталась одна фракция.', 'Only one faction remains on the board.')); }
   else if (remaining.length > 1 && s.players[active(s)!].eliminated) { do { s.turn = (s.turn + 1) % s.order.length; } while (s.players[active(s)!].eliminated); beginTurn(s); }
 }
 function shuffle<T>(items: T[], rng: () => number): T[] { const result = [...items]; for (let i = result.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [result[i], result[j]] = [result[j], result[i]]; } return result; }
@@ -78,14 +85,14 @@ function start(ctx: Ctx<State>): void {
   }
   s.humanReserve = humanBag;
   for (const pid of s.order) { s.players[pid].mutationChoices = mutations.splice(0, 2); resetUI(s, pid); }
-  s.phase = 'setup'; note(s, 'Выберите мутацию и стартовый регион по порядку хода.');
+  s.phase = 'setup'; note(s, tr(s, 'Выберите мутацию и стартовый регион по порядку хода.', 'Choose a mutation and starting region in turn order.'));
 }
 function beginTurn(s: State): void {
   const pid = active(s)!; s.turnNumber++; s.phase = 'preparation'; s.attacked = []; s.nuked = []; s.production = []; s.chosen = []; s.offers = [];
   s.startOwners = Object.fromEntries(s.regions.map(r => [r.id, r.owner]));
   for (const r of s.regions) { if (!r.owner || r.owner === pid) r.turmoil = false; for (const h of r.herds) if (h.owner === pid) { h.acted = false; delete h.origin; } }
   s.spawn = owned(s, pid).filter(r => r.building).map(r => r.id);
-  resetUI(s, pid); note(s, `Ход ${s.turnNumber}: ${s.players[pid].name}.`);
+  resetUI(s, pid); note(s, tr(s, `Ход ${s.turnNumber}: ${s.players[pid].name}.`, `Turn ${s.turnNumber}: ${s.players[pid].name}.`));
   if (12 - herds(s, pid).length >= s.spawn.length) { for (const id of s.spawn) addHerd(s, pid, region(s, id)); s.spawn = []; }
   if (!s.spawn.length && !mutation(s, pid, 'flying')) s.phase = 'actions';
 }
@@ -103,12 +110,12 @@ function buy(s: State, pid: string, what: string, rid?: string, payment?: Partia
   if (what === 'spy') p.spies.push({ id: `s${++s.serial}`, kind: s.deck.pop()!, bought: s.turnNumber });
   else if (what === 'nuke') { p.nukes++; if (!s.nukiest || p.nukes > s.players[s.nukiest].nukes) s.nukiest = pid; }
   else region(s, rid!).building = what as 'barn' | 'armory';
-  note(s, `${p.name}: ${what === 'spy' ? 'куплен шпион' : what === 'nuke' ? 'создана бомба' : what === 'barn' ? 'построен амбар' : 'построен арсенал'}.`); resetUI(s, pid);
+  note(s, tr(s, `${p.name}: ${what === 'spy' ? 'куплен шпион' : what === 'nuke' ? 'создана бомба' : what === 'barn' ? 'построен амбар' : 'построен арсенал'}.`, `${p.name}: ${what === 'spy' ? 'bought a spy' : what === 'nuke' ? 'built a nuke' : what === 'barn' ? 'built a barn' : 'built an armory'}.`)); resetUI(s, pid);
 }
 function conquer(s: State, pid: string, r: Region): void {
   const old = s.startOwners[r.id];
   if (r.building && r.owner !== pid) r.building = null;
-  if (old && old !== pid) { if (!r.turmoil) { s.players[pid].conquest++; note(s, `${s.players[pid].name}: захват региона ${r.id}, +1 очко.`); } r.turmoil = true; }
+  if (old && old !== pid) { if (!r.turmoil) { s.players[pid].conquest++; note(s, tr(s, `${s.players[pid].name}: захват региона ${r.id}, +1 очко.`, `${s.players[pid].name}: conquered region ${r.id}, +1 VP.`)); } r.turmoil = true; }
   r.owner = pid;
 }
 function retreatOptions(s: State, pid: string): Region[] {
@@ -146,7 +153,7 @@ function rollCombat(ctx: Ctx<State>): void {
   c.damageD = a.filter(x => x === 'gun').length + armories(s, c.attacker);
   r.humans = Math.max(0, r.humans - farmers);
   if (!c.defender) { r.humans = Math.max(0, r.humans - c.damageD); c.damageD = 0; }
-  c.rounds++; c.stage = 'damageA'; s.dice = [`Атака: ${a.join(' · ')}`, `Защита: ${d.join(' · ')}`]; advanceDamage(s);
+  c.rounds++; c.stage = 'damageA'; s.dice = [`${tr(s, 'Атака', 'Attack')}: ${a.join(' · ')}`, `${tr(s, 'Защита', 'Defense')}: ${d.join(' · ')}`]; advanceDamage(s);
 }
 function removeHerd(r: Region, h: Herd): void { r.herds = r.herds.filter(x => x.id !== h.id); }
 function damageHerd(r: Region, h: Herd): void { if (h.hp === 1) removeHerd(r, h); else h.hp = 1; }
@@ -167,7 +174,7 @@ function launch(s: State, pid: string, target: string, pocket: boolean, free = f
   const r = region(s, target); if (!pocket && !free) s.players[pid].spentNukes++;
   s.nuke = { attacker: pid, defender: r.owner, region: target, pocket, stage: 'defend', damage: pocket ? 2 : 0 };
   if (!s.nuked.includes(target)) s.nuked.push(target);
-  note(s, `${s.players[pid].name}: ${pocket ? 'карманная бомба' : 'ядерный удар'} по региону ${target}.`);
+  note(s, tr(s, `${s.players[pid].name}: ${pocket ? 'карманная бомба' : 'ядерный удар'} по региону ${target}.`, `${s.players[pid].name}: ${pocket ? 'pocket nuke' : 'nuclear strike'} on region ${target}.`));
   resetUI(s, pid);
 }
 function finishNuke(s: State): void {
@@ -197,14 +204,14 @@ function produce(ctx: Ctx<State>): void {
   if (wilds) for (const player of s.order) if (player !== pid && mutation(s, player, 'lucky')) s.players[player].resources[RESOURCES[Math.floor(ctx.rng() * 5)]] += wilds;
   const doubles = s.production.length === 2 ? s.production[0] === s.production[1] : s.chosen[0] === s.chosen[1];
   if (doubles) s.insecure = s.order.filter(player => mutation(s, player, 'insecure') && nukeTargets(s, player).length > 0);
-  s.dice = s.chosen.map(r => RESOURCE_LABELS[r]); s.phase = 'discard'; note(s, `Производство: ${s.dice.join(' + ')}.`);
+  s.dice = s.chosen.map(r => resLabel(s, r)); s.phase = 'discard'; note(s, tr(s, `Производство: ${s.dice.join(' + ')}.`, `Production: ${s.dice.join(' + ')}.`));
 }
-function consumeSpy(s: State, pid: string, id: string): Spy { const p = s.players[pid], card = p.spies.find(c => c.id === id)!; p.spies = p.spies.filter(c => c.id !== id); s.discard.push(card.kind); note(s, `${p.name}: ${SPIES[card.kind].name}.`); return card; }
+function consumeSpy(s: State, pid: string, id: string): Spy { const p = s.players[pid], card = p.spies.find(c => c.id === id)!; p.spies = p.spies.filter(c => c.id !== id); s.discard.push(card.kind); note(s, `${p.name}: ${spyName(s, card.kind)}.`); return card; }
 function stealRandom(ctx: Ctx<State>, from: string, to: string, count: number): void {
   for (let i = 0; i < count; i++) { const p = ctx.state.players[from]; const bag = RESOURCES.flatMap(r => Array<Resource>(p.resources[r]).fill(r)); if (!bag.length) return; const res = bag[Math.floor(ctx.rng() * bag.length)]; p.resources[res]--; ctx.state.players[to].resources[res]++; }
 }
 const readySpies = (s: State, pid: string, kind?: string): Spy[] => s.players[pid].spies.filter(c => c.bought < s.turnNumber && (!kind || c.kind === kind));
-const nameR = (r: Region): string => `№${r.id} · ${RESOURCE_LABELS[r.resource]}`;
+const nameR = (s: Pick<State, 'language'>, r: Region): string => `${tr(s, '№', '#')}${r.id} · ${resLabel(s, r.resource)}`;
 const action = (label: string, type: string, payload?: unknown): ActionDescriptor => ({ label, type, ...(payload === undefined ? {} : { payload }) });
 
 /** Every mutation is validated against these exact server-derived actions; clients cannot forge quantities or targets. */
@@ -212,144 +219,144 @@ export function possibleActions(s: State, pid: string): ActionDescriptor[] {
   if (!Object.hasOwn(s.players, pid) || !s.order.includes(pid) || s.phase === 'finished') return [];
   const p = s.players[pid], u = s.ui[pid], isActive = active(s) === pid, out: ActionDescriptor[] = [];
   const add = (label: string, type: string, payload?: unknown) => out.push(action(label, type, payload));
-  const back = () => add('← Назад', 'menu', 'main');
+  const back = () => add(tr(s, '← Назад', '← Back'), 'menu', 'main');
   if (s.phase === 'lobby') {
-    for (const sp of SPECIES) if (!s.order.some(id => id !== pid && s.players[id].species === sp.id)) add(`${sp.icon} ${sp.name}${p.species === sp.id ? ' ✓' : ''}`, 'species', sp.id);
-    if (pid === s.order[0] && s.order.length >= 3) add('Начать партию', 'start'); return out;
+    for (const sp of SPECIES) if (!s.order.some(id => id !== pid && s.players[id].species === sp.id)) add(`${sp.icon} ${specName(s, sp.id)}${p.species === sp.id ? ' ✓' : ''}`, 'species', sp.id);
+    if (pid === s.order[0] && s.order.length >= 3) add(tr(s, 'Начать партию', 'Start game'), 'start'); return out;
   }
   if (s.phase === 'setup') {
     if (!isActive) return out;
-    if (!p.mutation) { for (const m of p.mutationChoices) add(`${MUTATIONS[m].name}: ${MUTATIONS[m].text}`, 'mutation', m); }
-    else if (!owned(s, pid).length) { for (const r of s.regions.filter(x => x.starting && !x.owner)) add(`Начать в ${nameR(r)}`, 'settle', r.id); }
-    else if (s.setupBonus) { for (const r of RESOURCES) add(`Стартовый ресурс: ${RESOURCE_LABELS[r]}`, 'bonus', r); }
-    else add('Передать выбор / начать игру', 'setupNext'); return out;
+    if (!p.mutation) { for (const m of p.mutationChoices) add(`${mutName(s, m)}: ${mutText(s, m)}`, 'mutation', m); }
+    else if (!owned(s, pid).length) { for (const r of s.regions.filter(x => x.starting && !x.owner)) add(tr(s, `Начать в ${nameR(s, r)}`, `Start in ${nameR(s, r)}`), 'settle', r.id); }
+    else if (s.setupBonus) { for (const r of RESOURCES) add(tr(s, `Стартовый ресурс: ${resLabel(s, r)}`, `Starting resource: ${resLabel(s, r)}`), 'bonus', r); }
+    else add(tr(s, 'Передать выбор / начать игру', 'Next player / start game'), 'setupNext'); return out;
   }
   if (s.blackmail) {
-    if (s.blackmail.pid === pid) { const target = s.players[s.blackmail.target]; for (const r of RESOURCES) if (target.resources[r]) add(`Забрать ${RESOURCE_LABELS[r]} (у соперника ${target.resources[r]})`, 'blackmailTake', r); add('Закончить шантаж', 'blackmailEnd'); } return out;
+    if (s.blackmail.pid === pid) { const target = s.players[s.blackmail.target]; for (const r of RESOURCES) if (target.resources[r]) add(tr(s, `Забрать ${resLabel(s, r)} (у соперника ${target.resources[r]})`, `Take ${resLabel(s, r)} (opponent has ${target.resources[r]})`), 'blackmailTake', r); add(tr(s, 'Закончить шантаж', 'End blackmail'), 'blackmailEnd'); } return out;
   }
   if (s.nuke) {
     const n = s.nuke, responder = n.defender ?? n.attacker;
     if (pid !== responder) return out;
-    if (n.stage === 'defend') { for (const c of readySpies(s, pid, 'hacking')) add('Взлом: отменить урон', 'blockNuke', c.id); add(mutation(s, pid, 'radioactive') ? 'Принять удар: иммунитет' : 'Принять ядерный удар', 'acceptNuke'); }
-    else { const r = region(s, n.region); for (const h of r.herds) add(`Урон стаду ${h.id} (${h.hp} HP)`, 'pocketDamage', h.id); if (r.humans) add('Урон человеку', 'pocketDamage', 'human'); } return out;
+    if (n.stage === 'defend') { for (const c of readySpies(s, pid, 'hacking')) add(tr(s, 'Взлом: отменить урон', 'Hacking: cancel damage'), 'blockNuke', c.id); add(mutation(s, pid, 'radioactive') ? tr(s, 'Принять удар: иммунитет', 'Accept strike: immune') : tr(s, 'Принять ядерный удар', 'Accept nuclear strike'), 'acceptNuke'); }
+    else { const r = region(s, n.region); for (const h of r.herds) add(tr(s, `Урон стаду ${h.id} (${h.hp} HP)`, `Damage herd ${h.id} (${h.hp} HP)`), 'pocketDamage', h.id); if (r.humans) add(tr(s, 'Урон человеку', 'Damage human'), 'pocketDamage', 'human'); } return out;
   }
   if (s.combat) {
     const c = s.combat, r = region(s, c.region), participant = pid === c.attacker || pid === c.defender;
     if (!participant) return out;
-    if (mutation(s, pid, 'regenerative') && !c.healed.includes(pid) && herds(s, pid).some(h => h.hp === 1) && !['damageA', 'damageD'].includes(c.stage)) add('Регенерация: исцелить все стада', 'regenerate');
-    if (isActive && !['damageA', 'damageD'].includes(c.stage)) for (const card of readySpies(s, pid, 'hospital')) add('Полевой госпиталь: исцелить стада', 'hospital', card.id);
+    if (mutation(s, pid, 'regenerative') && !c.healed.includes(pid) && herds(s, pid).some(h => h.hp === 1) && !['damageA', 'damageD'].includes(c.stage)) add(tr(s, 'Регенерация: исцелить все стада', 'Regenerative: heal all herds'), 'regenerate');
+    if (isActive && !['damageA', 'damageD'].includes(c.stage)) for (const card of readySpies(s, pid, 'hospital')) add(tr(s, 'Полевой госпиталь: исцелить стада', 'Field Hospital: heal herds'), 'hospital', card.id);
     if (isActive) {
-      if (u.menu !== 'spies') add('Шпионы в бою', 'menu', 'spies');
+      if (u.menu !== 'spies') add(tr(s, 'Шпионы в бою', 'Spies in combat'), 'menu', 'spies');
       else {
         for (const card of readySpies(s, pid)) {
-          if (card.kind === 'doubleAgent') add(SPIES[card.kind].name, 'doubleAgent', card.id);
-          if (card.kind === 'thievery' || card.kind === 'propaganda') for (const res of RESOURCES) add(`${SPIES[card.kind].name}: ${RESOURCE_LABELS[res]}`, 'resourceSpy', { card: card.id, resource: res });
-          if (card.kind === 'blackmail') for (const other of s.order.filter(id => id !== pid && points(s, id) > points(s, pid))) add(`Шантаж: ${s.players[other].name}`, 'blackmail', { card: card.id, target: other });
-          if (s.deck.length && ((card.kind === 'hacking' && p.mutation === 'radioactive') || (card.kind === 'hospital' && p.mutation === 'regenerative'))) add(`Заменить: ${SPIES[card.kind].name}`, 'replaceSpy', card.id);
+          if (card.kind === 'doubleAgent') add(spyName(s, card.kind), 'doubleAgent', card.id);
+          if (card.kind === 'thievery' || card.kind === 'propaganda') for (const res of RESOURCES) add(`${spyName(s, card.kind)}: ${resLabel(s, res)}`, 'resourceSpy', { card: card.id, resource: res });
+          if (card.kind === 'blackmail') for (const other of s.order.filter(id => id !== pid && points(s, id) > points(s, pid))) add(`${tr(s, 'Шантаж', 'Blackmail')}: ${s.players[other].name}`, 'blackmail', { card: card.id, target: other });
+          if (s.deck.length && ((card.kind === 'hacking' && p.mutation === 'radioactive') || (card.kind === 'hospital' && p.mutation === 'regenerative'))) add(`${tr(s, 'Заменить', 'Replace')}: ${spyName(s, card.kind)}`, 'replaceSpy', card.id);
         }
         back();
       }
     }
-    if (c.stage === 'before' && !c.ready.includes(pid)) add('Готов к броску боевых кубиков', 'combatRoll');
+    if (c.stage === 'before' && !c.ready.includes(pid)) add(tr(s, 'Готов к броску боевых кубиков', 'Ready to roll combat dice'), 'combatRoll');
     const assigning = (c.stage === 'damageA' && pid === c.attacker) || (c.stage === 'damageD' && pid === c.defender);
     if (assigning) {
       for (const h of r.herds.filter(x => x.owner === pid)) {
-        add(`Урон стаду ${h.id} (${h.hp} HP)`, 'combatDamage', h.id);
-        if (h.hp === 1 && mutation(s, pid, 'zombie')) for (const dest of retreatOptions(s, pid)) if (pid !== c.attacker || c.origins[dest.id] > 0) add(`Зомби: ${h.id} → ${nameR(dest)}`, 'zombie', { herd: h.id, region: dest.id });
+        add(tr(s, `Урон стаду ${h.id} (${h.hp} HP)`, `Damage herd ${h.id} (${h.hp} HP)`), 'combatDamage', h.id);
+        if (h.hp === 1 && mutation(s, pid, 'zombie')) for (const dest of retreatOptions(s, pid)) if (pid !== c.attacker || c.origins[dest.id] > 0) add(`${tr(s, 'Зомби', 'Zombie')}: ${h.id} → ${nameR(s, dest)}`, 'zombie', { herd: h.id, region: dest.id });
       }
-      if (pid === c.defender && r.humans) add('Урон человеку', 'combatDamage', 'human');
+      if (pid === c.defender && r.humans) add(tr(s, 'Урон человеку', 'Damage human'), 'combatDamage', 'human');
     }
-    if (c.stage === 'after' && !c.ready.includes(pid)) add('Завершить бой', 'combatEnd');
+    if (c.stage === 'after' && !c.ready.includes(pid)) add(tr(s, 'Завершить бой', 'End battle'), 'combatEnd');
     if ((c.stage === 'retreatA' && pid === c.attacker) || (c.stage === 'retreatD' && pid === c.defender)) {
-      add('Продолжить бой', 'combatContinue');
-      if (pid === c.attacker) add('Отступить в исходные регионы', 'retreat', 'origins');
-      else for (const dest of retreatOptions(s, pid)) add(`Отступить в ${nameR(dest)}`, 'retreat', dest.id);
+      add(tr(s, 'Продолжить бой', 'Continue battle'), 'combatContinue');
+      if (pid === c.attacker) add(tr(s, 'Отступить в исходные регионы', 'Retreat to origin regions'), 'retreat', 'origins');
+      else for (const dest of retreatOptions(s, pid)) add(tr(s, `Отступить в ${nameR(s, dest)}`, `Retreat to ${nameR(s, dest)}`), 'retreat', dest.id);
     }
     return out;
   }
   const reaction = s.retaliation.at(-1);
   if (reaction && reaction.pid !== pid) return out;
   const forced = !reaction && s.insecure[0];
-  if (forced) { if (forced === pid) for (const r of nukeTargets(s, pid)) add(`Тревожные: бесплатный удар по ${nameR(r)}`, 'freeNuke', r.id); return out; }
+  if (forced) { if (forced === pid) for (const r of nukeTargets(s, pid)) add(tr(s, `Тревожные: бесплатный удар по ${nameR(s, r)}`, `Insecure: free nuke on ${nameR(s, r)}`), 'freeNuke', r.id); return out; }
   if (p.eliminated && !reaction) return out;
   if (reaction) {
     if (u.menu !== 'payment') {
-      add('Закончить ответные удары', 'retaliationEnd');
-      if (canBuy(s, pid, 'nuke')) add('Создать ответную бомбу', 'buy', { what: 'nuke' });
-      if (p.nukes > p.spentNukes) for (const r of nukeTargets(s, pid, reaction.region)) add(`Ответный удар: ${nameR(r)}`, 'launch', r.id);
-      for (const c of readySpies(s, pid, 'pocket')) for (const r of nukeTargets(s, pid, reaction.region).filter(r => r.owner === reaction.attacker)) add(`Карманная бомба: ${nameR(r)}`, 'pocket', { card: c.id, region: r.id });
+      add(tr(s, 'Закончить ответные удары', 'End retaliation'), 'retaliationEnd');
+      if (canBuy(s, pid, 'nuke')) add(tr(s, 'Создать ответную бомбу', 'Build retaliation nuke'), 'buy', { what: 'nuke' });
+      if (p.nukes > p.spentNukes) for (const r of nukeTargets(s, pid, reaction.region)) add(`${tr(s, 'Ответный удар', 'Retaliate')}: ${nameR(s, r)}`, 'launch', r.id);
+      for (const c of readySpies(s, pid, 'pocket')) for (const r of nukeTargets(s, pid, reaction.region).filter(r => r.owner === reaction.attacker)) add(`${tr(s, 'Карманная бомба', 'Pocket Nuke')}: ${nameR(s, r)}`, 'pocket', { card: c.id, region: r.id });
       return out;
     }
   }
   if (isActive && s.phase === 'preparation') {
-    if (s.spawn.length && herds(s, pid).length < 12) { for (const id of s.spawn) add(`Новое стадо в ${nameR(region(s, id))}`, 'spawn', id); return out; }
+    if (s.spawn.length && herds(s, pid).length < 12) { for (const id of s.spawn) add(tr(s, `Новое стадо в ${nameR(s, region(s, id))}`, `New herd in ${nameR(s, region(s, id))}`), 'spawn', id); return out; }
     if (mutation(s, pid, 'flying')) {
-      if (u.menu === 'flyTarget') { for (const r of owned(s, pid)) if (!r.herds.some(h => h.id === u.selected[0])) add(`Перелететь в ${nameR(r)}`, 'flyTo', r.id); back(); }
-      else { for (const r of owned(s, pid)) for (const h of r.herds) add(`Переместить ${h.id} из ${nameR(r)}`, 'flySelect', h.id); add('Завершить подготовку', 'prepared'); }
-    } else add('Завершить подготовку', 'prepared'); return out;
+      if (u.menu === 'flyTarget') { for (const r of owned(s, pid)) if (!r.herds.some(h => h.id === u.selected[0])) add(tr(s, `Перелететь в ${nameR(s, r)}`, `Fly to ${nameR(s, r)}`), 'flyTo', r.id); back(); }
+      else { for (const r of owned(s, pid)) for (const h of r.herds) add(tr(s, `Переместить ${h.id} из ${nameR(s, r)}`, `Move ${h.id} from ${nameR(s, r)}`), 'flySelect', h.id); add(tr(s, 'Завершить подготовку', 'Finish preparation'), 'prepared'); }
+    } else add(tr(s, 'Завершить подготовку', 'Finish preparation'), 'prepared'); return out;
   }
   if (u.menu === 'payment' && (isActive || reaction)) {
     const selected = u.payment ?? {}, total = Object.values(selected).reduce((a, b) => a + b, 0), required = Object.values(COSTS[u.purchase!]).reduce((a, b) => a + b, 1);
     if (p.mutation === 'deranged') {
-      if (total < required) for (const r of RESOURCES) if (p.resources[r] > (selected[r] ?? 0)) add(`Оплатить: ${RESOURCE_LABELS[r]} (${total}/${required})`, 'paymentAdd', r);
-      if (total === required) add('Подтвердить покупку', 'paymentCommit');
-    } else { if (affordable(p, COSTS[u.purchase!])) add('Оплатить обычную стоимость', 'paymentCommit'); for (const r of RESOURCES) if (p.resources[r] >= 4) add(`Оплатить четырьмя: ${RESOURCE_LABELS[r]}`, 'paymentWild', r); }
+      if (total < required) for (const r of RESOURCES) if (p.resources[r] > (selected[r] ?? 0)) add(tr(s, `Оплатить: ${resLabel(s, r)} (${total}/${required})`, `Pay: ${resLabel(s, r)} (${total}/${required})`), 'paymentAdd', r);
+      if (total === required) add(tr(s, 'Подтвердить покупку', 'Confirm purchase'), 'paymentCommit');
+    } else { if (affordable(p, COSTS[u.purchase!])) add(tr(s, 'Оплатить обычную стоимость', 'Pay normal cost'), 'paymentCommit'); for (const r of RESOURCES) if (p.resources[r] >= 4) add(tr(s, `Оплатить четырьмя: ${resLabel(s, r)}`, `Pay four: ${resLabel(s, r)}`), 'paymentWild', r); }
     back(); return out;
   }
   if (!isActive) {
     // Only two players who are both off-turn may negotiate; offers revalidate both hands on acceptance.
-    for (const offer of s.offers.filter(o => o.to === pid && o.from !== active(s))) if (s.players[offer.from].resources[offer.give] >= offer.giveCount && p.resources[offer.want] >= offer.wantCount) add(`${s.players[offer.from].name}: ${offer.giveCount} ${RESOURCE_LABELS[offer.give]} за ${offer.wantCount} ${RESOURCE_LABELS[offer.want]}`, 'tradeAccept', offer.id);
-    if (u.menu === 'tradeGive') { for (const r of RESOURCES) if (p.resources[r] > 0) add(`Отдаю ${RESOURCE_LABELS[r]}`, 'tradeGive', r); back(); }
-    else if (u.menu === 'tradeWant') { for (const r of RESOURCES) if (r !== u.tradeGive) add(`Хочу ${RESOURCE_LABELS[r]}`, 'tradeWant', r); back(); }
+    for (const offer of s.offers.filter(o => o.to === pid && o.from !== active(s))) if (s.players[offer.from].resources[offer.give] >= offer.giveCount && p.resources[offer.want] >= offer.wantCount) add(`${s.players[offer.from].name}: ${offer.giveCount} ${resLabel(s, offer.give)} ${tr(s, 'за', 'for')} ${offer.wantCount} ${resLabel(s, offer.want)}`, 'tradeAccept', offer.id);
+    if (u.menu === 'tradeGive') { for (const r of RESOURCES) if (p.resources[r] > 0) add(tr(s, `Отдаю ${resLabel(s, r)}`, `Give ${resLabel(s, r)}`), 'tradeGive', r); back(); }
+    else if (u.menu === 'tradeWant') { for (const r of RESOURCES) if (r !== u.tradeGive) add(tr(s, `Хочу ${resLabel(s, r)}`, `Want ${resLabel(s, r)}`), 'tradeWant', r); back(); }
     else if (u.menu === 'tradeCount') {
       const give = u.tradeGiveCount!, want = u.tradeWantCount!;
-      if (give < p.resources[u.tradeGive!]) add(`Отдаю ${give} → ${give + 1}`, 'tradeGiveMore');
-      if (give > 1) add(`Отдаю ${give} → ${give - 1}`, 'tradeGiveLess');
+      if (give < p.resources[u.tradeGive!]) add(tr(s, `Отдаю ${give} → ${give + 1}`, `Give ${give} → ${give + 1}`), 'tradeGiveMore');
+      if (give > 1) add(tr(s, `Отдаю ${give} → ${give - 1}`, `Give ${give} → ${give - 1}`), 'tradeGiveLess');
       // Bound the quantity by public hand sizes, never by hidden counts of the requested type.
       const maxWant = Math.max(0, ...s.order.filter(id => id !== pid && id !== active(s)).map(id => totalResources(s.players[id])));
-      if (want < maxWant) add(`Получаю ${want} → ${want + 1}`, 'tradeWantMore');
-      if (want > 0) add(`Получаю ${want} → ${want - 1} (0 — подарок)`, 'tradeWantLess');
-      add(`${give} ${RESOURCE_LABELS[u.tradeGive!]} за ${want} ${RESOURCE_LABELS[u.tradeWant!]}: выбрать партнёра`, 'tradePartner'); back();
+      if (want < maxWant) add(tr(s, `Получаю ${want} → ${want + 1}`, `Receive ${want} → ${want + 1}`), 'tradeWantMore');
+      if (want > 0) add(tr(s, `Получаю ${want} → ${want - 1} (0 — подарок)`, `Receive ${want} → ${want - 1} (0 — gift)`), 'tradeWantLess');
+      add(tr(s, `${give} ${resLabel(s, u.tradeGive!)} за ${want} ${resLabel(s, u.tradeWant!)}: выбрать партнёра`, `${give} ${resLabel(s, u.tradeGive!)} for ${want} ${resLabel(s, u.tradeWant!)}: choose partner`), 'tradePartner'); back();
     }
-    else if (u.menu === 'tradeWho') { for (const other of s.order) if (other !== pid && other !== active(s) && !s.players[other].eliminated) add(`Предложить ${s.players[other].name}`, 'tradeOffer', other); back(); }
-    else if (totalResources(p)) add('Предложить обмен / подарок', 'menu', 'tradeGive');
+    else if (u.menu === 'tradeWho') { for (const other of s.order) if (other !== pid && other !== active(s) && !s.players[other].eliminated) add(tr(s, `Предложить ${s.players[other].name}`, `Offer to ${s.players[other].name}`), 'tradeOffer', other); back(); }
+    else if (totalResources(p)) add(tr(s, 'Предложить обмен / подарок', 'Offer trade / gift'), 'menu', 'tradeGive');
     return out;
   }
   if (s.phase === 'resources') {
-    if (!s.production.length && !mutation(s, pid, 'lucky')) add('Бросить ресурсные кубики', 'resourceRoll');
-    else if (mutation(s, pid, 'lucky') && s.chosen.length < 2) for (const r of RESOURCES) add(`Производство ${s.chosen.length + 1}: ${RESOURCE_LABELS[r]}`, 'resourceChoice', r);
-    else if (s.production.includes('?')) for (const r of RESOURCES) add(`Заменить «?» на ${RESOURCE_LABELS[r]}`, 'resourceChoice', r);
+    if (!s.production.length && !mutation(s, pid, 'lucky')) add(tr(s, 'Бросить ресурсные кубики', 'Roll resource dice'), 'resourceRoll');
+    else if (mutation(s, pid, 'lucky') && s.chosen.length < 2) for (const r of RESOURCES) add(tr(s, `Производство ${s.chosen.length + 1}: ${resLabel(s, r)}`, `Production ${s.chosen.length + 1}: ${resLabel(s, r)}`), 'resourceChoice', r);
+    else if (s.production.includes('?')) for (const r of RESOURCES) add(tr(s, `Заменить «?» на ${resLabel(s, r)}`, `Replace "?" with ${resLabel(s, r)}`), 'resourceChoice', r);
     return out;
   }
   if (u.menu === 'moveTarget') {
-    for (const r of s.regions) if (!s.attacked.includes(r.id) && s.regions.some(from => adjacent(from, r) && from.herds.some(h => h.owner === pid && !h.acted))) add(`Двигаться в ${nameR(r)}`, 'moveTarget', r.id); back(); return out;
+    for (const r of s.regions) if (!s.attacked.includes(r.id) && s.regions.some(from => adjacent(from, r) && from.herds.some(h => h.owner === pid && !h.acted))) add(tr(s, `Двигаться в ${nameR(s, r)}`, `Move to ${nameR(s, r)}`), 'moveTarget', r.id); back(); return out;
   }
   if (u.menu === 'moveHerds') {
     const target = region(s, u.target!);
-    for (const from of s.regions.filter(r => adjacent(r, target))) for (const h of from.herds.filter(h => h.owner === pid && !h.acted)) add(`${u.selected.includes(h.id) ? '✓ ' : ''}${h.id} · ${h.hp} HP · из №${from.id}`, 'selectHerd', h.id);
-    if (u.selected.length) add(`Переместить ${u.selected.length} стад в №${target.id}`, 'moveCommit'); back(); return out;
+    for (const from of s.regions.filter(r => adjacent(r, target))) for (const h of from.herds.filter(h => h.owner === pid && !h.acted)) add(`${u.selected.includes(h.id) ? '✓ ' : ''}${h.id} · ${h.hp} HP · ${tr(s, `из №${from.id}`, `from #${from.id}`)}`, 'selectHerd', h.id);
+    if (u.selected.length) add(tr(s, `Переместить ${u.selected.length} стад в №${target.id}`, `Move ${u.selected.length} herd(s) to #${target.id}`), 'moveCommit'); back(); return out;
   }
   if (u.menu === 'build') {
-    for (const r of owned(s, pid)) { if (!r.building && canBuy(s, pid, 'barn')) add(`Амбар: ${nameR(r)}`, 'buy', { what: 'barn', region: r.id }); if (r.building === 'barn' && canBuy(s, pid, 'armory')) add(`Арсенал: ${nameR(r)}`, 'buy', { what: 'armory', region: r.id }); }
-    if (canBuy(s, pid, 'spy')) add('Купить шпиона', 'buy', { what: 'spy' }); if (canBuy(s, pid, 'nuke')) add('Создать бомбу', 'buy', { what: 'nuke' }); back(); return out;
+    for (const r of owned(s, pid)) { if (!r.building && canBuy(s, pid, 'barn')) add(`${tr(s, 'Амбар', 'Barn')}: ${nameR(s, r)}`, 'buy', { what: 'barn', region: r.id }); if (r.building === 'barn' && canBuy(s, pid, 'armory')) add(`${tr(s, 'Арсенал', 'Armory')}: ${nameR(s, r)}`, 'buy', { what: 'armory', region: r.id }); }
+    if (canBuy(s, pid, 'spy')) add(tr(s, 'Купить шпиона', 'Buy spy'), 'buy', { what: 'spy' }); if (canBuy(s, pid, 'nuke')) add(tr(s, 'Создать бомбу', 'Build nuke'), 'buy', { what: 'nuke' }); back(); return out;
   }
-  if (u.menu === 'bank') { const rate = mutation(s, pid, 'intelligent') ? 2 : 3; for (const give of RESOURCES) if (p.resources[give] >= rate) for (const want of RESOURCES) if (give !== want) add(`${rate} ${RESOURCE_LABELS[give]} → 1 ${RESOURCE_LABELS[want]}`, 'bank', { give, want }); back(); return out; }
-  if (u.menu === 'nuke') { if (p.nukes > p.spentNukes) for (const r of nukeTargets(s, pid)) add(`Ядерный удар по ${nameR(r)}`, 'launch', r.id); back(); return out; }
+  if (u.menu === 'bank') { const rate = mutation(s, pid, 'intelligent') ? 2 : 3; for (const give of RESOURCES) if (p.resources[give] >= rate) for (const want of RESOURCES) if (give !== want) add(`${rate} ${resLabel(s, give)} → 1 ${resLabel(s, want)}`, 'bank', { give, want }); back(); return out; }
+  if (u.menu === 'nuke') { if (p.nukes > p.spentNukes) for (const r of nukeTargets(s, pid)) add(tr(s, `Ядерный удар по ${nameR(s, r)}`, `Nuclear strike on ${nameR(s, r)}`), 'launch', r.id); back(); return out; }
   if (u.menu === 'spies') {
     for (const c of readySpies(s, pid)) {
-      if (c.kind === 'hospital') add(SPIES[c.kind].name, 'hospital', c.id);
-      if (c.kind === 'doubleAgent') add(SPIES[c.kind].name, 'doubleAgent', c.id);
-      if (c.kind === 'thievery' || c.kind === 'propaganda') for (const r of RESOURCES) add(`${SPIES[c.kind].name}: ${RESOURCE_LABELS[r]}`, 'resourceSpy', { card: c.id, resource: r });
-      if (c.kind === 'blackmail') for (const other of s.order.filter(id => id !== pid && points(s, id) > points(s, pid))) add(`Шантаж: ${s.players[other].name}`, 'blackmail', { card: c.id, target: other });
-      if (c.kind === 'pocket') for (const r of nukeTargets(s, pid)) add(`Карманная бомба: ${nameR(r)}`, 'pocket', { card: c.id, region: r.id });
-      if (s.deck.length && ((c.kind === 'hacking' && p.mutation === 'radioactive') || (c.kind === 'hospital' && p.mutation === 'regenerative'))) add(`Заменить: ${SPIES[c.kind].name}`, 'replaceSpy', c.id);
+      if (c.kind === 'hospital') add(spyName(s, c.kind), 'hospital', c.id);
+      if (c.kind === 'doubleAgent') add(spyName(s, c.kind), 'doubleAgent', c.id);
+      if (c.kind === 'thievery' || c.kind === 'propaganda') for (const r of RESOURCES) add(`${spyName(s, c.kind)}: ${resLabel(s, r)}`, 'resourceSpy', { card: c.id, resource: r });
+      if (c.kind === 'blackmail') for (const other of s.order.filter(id => id !== pid && points(s, id) > points(s, pid))) add(`${tr(s, 'Шантаж', 'Blackmail')}: ${s.players[other].name}`, 'blackmail', { card: c.id, target: other });
+      if (c.kind === 'pocket') for (const r of nukeTargets(s, pid)) add(`${tr(s, 'Карманная бомба', 'Pocket Nuke')}: ${nameR(s, r)}`, 'pocket', { card: c.id, region: r.id });
+      if (s.deck.length && ((c.kind === 'hacking' && p.mutation === 'radioactive') || (c.kind === 'hospital' && p.mutation === 'regenerative'))) add(`${tr(s, 'Заменить', 'Replace')}: ${spyName(s, c.kind)}`, 'replaceSpy', c.id);
     }
     back(); return out;
   }
-  if (s.phase === 'actions') { add('Переместить / атаковать', 'menu', 'moveTarget'); for (const r of owned(s, pid)) for (const h of r.herds.filter(h => h.hp === 1 && !h.acted)) add(`Исцелить ${h.id} в №${r.id}`, 'heal', h.id); }
-  add('Строить / купить карты', 'menu', 'build'); add('Обмен с запасом', 'menu', 'bank'); add('Карты шпионов', 'menu', 'spies'); if (p.nukes > p.spentNukes) add('Ядерный удар', 'menu', 'nuke');
-  if (s.phase === 'actions') add('Завершить действия → ресурсы', 'resources');
-  if (s.phase === 'discard') { for (const r of RESOURCES) if (p.resources[r]) add(`Сбросить ${RESOURCE_LABELS[r]}`, 'discard', r); if (totalResources(p) <= 7) add('Закончить ход', 'endTurn'); }
+  if (s.phase === 'actions') { add(tr(s, 'Переместить / атаковать', 'Move / attack'), 'menu', 'moveTarget'); for (const r of owned(s, pid)) for (const h of r.herds.filter(h => h.hp === 1 && !h.acted)) add(tr(s, `Исцелить ${h.id} в №${r.id}`, `Heal ${h.id} in #${r.id}`), 'heal', h.id); }
+  add(tr(s, 'Строить / купить карты', 'Build / buy cards'), 'menu', 'build'); add(tr(s, 'Обмен с запасом', 'Bank trade'), 'menu', 'bank'); add(tr(s, 'Карты шпионов', 'Spy cards'), 'menu', 'spies'); if (p.nukes > p.spentNukes) add(tr(s, 'Ядерный удар', 'Nuclear strike'), 'menu', 'nuke');
+  if (s.phase === 'actions') add(tr(s, 'Завершить действия → ресурсы', 'End actions → resources'), 'resources');
+  if (s.phase === 'discard') { for (const r of RESOURCES) if (p.resources[r]) add(tr(s, `Сбросить ${resLabel(s, r)}`, `Discard ${resLabel(s, r)}`), 'discard', r); if (totalResources(p) <= 7) add(tr(s, 'Закончить ход', 'End turn'), 'endTurn'); }
   return out;
 }
 

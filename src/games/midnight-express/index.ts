@@ -241,8 +241,8 @@ function phone(ctx: Ctx<State>, id: string): SceneNode {
     portrait(0, 88), text(tr(s, "Полуночный экспресс", "Midnight Express"), { size: "xl", weight: "bold" }),
     text(tr(s, `Игроков: ${ctx.playerCount}/4`, `Players: ${ctx.playerCount}/4`)),
     ...(host ? [text(tr(s, "Язык игры", "Game language")), row([
-      button("English", "language", { payload: { language: "en" }, disabled: s.language === "en" }),
-      button("Русский", "language", { payload: { language: "ru" }, disabled: s.language === "ru" }),
+      button("English", "language", { payload: "en", disabled: s.language === "en" }),
+      button("Русский", "language", { payload: "ru", disabled: s.language === "ru" }),
     ], { gap: 8 }), button(tr(s, "Начать с игроками", "Start with players"), "start", { disabled: ctx.playerCount < 2 || ctx.playerCount > 4 }),
       button(tr(s, "Играть с ботом", "Play with a bot"), "start-bot", { disabled: ctx.playerCount < 1 || ctx.playerCount > 3 })] : [text(tr(s, "Ждём запуска от первого игрока.", "Waiting for the host to start."))]),
   ], { gap: 10 });
@@ -340,16 +340,12 @@ export const game: Game<State> = {
     floorLoot: [], roofLoot: [], queue: [], resolved: 0, event: "Соберите бандитов.", history: [], winners: [], timer: null }),
   onAction(ctx, action) {
     const s = ctx.state;
-    if (!ctx.playerIds.includes(action.playerId)) return;
-    if (action.type === "language") {
-      if (s.phase !== "lobby" || ctx.playerIds[0] !== action.playerId) return;
-      const payload = action.payload;
-      if (!payload || typeof payload !== "object" || !("language" in payload) ||
-          (payload.language !== "en" && payload.language !== "ru")) return;
-      s.language = payload.language;
+    if (action.type === "language" && s.phase === "lobby" && (action.payload === "ru" || action.payload === "en")) {
+      s.language = action.payload;
       s.event = tr(s, "Соберите бандитов.", "Gather your bandits.");
       return;
     }
+    if (!ctx.playerIds.includes(action.playerId)) return;
     if ((s.phase === "lobby" || s.phase === "finished") && (action.type === "start" || action.type === "start-bot")) {
       const withBot = action.type === "start-bot";
       if (ctx.playerIds[0] !== action.playerId || ctx.playerCount < (withBot ? 1 : 2) || ctx.playerCount > (withBot ? 3 : 4)) return;

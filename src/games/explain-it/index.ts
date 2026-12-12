@@ -307,12 +307,14 @@ export const game: Game<State> = {
 
   onAction(ctx, action: PlayerAction) {
     const s = ctx.state;
-    if (!ctx.playerIds.includes(action.playerId)) return;
-    const host = s.order[0] === action.playerId;
-    if (action.type === "language" && host && s.phase === "lobby" && (action.payload === "ru" || action.payload === "en")) {
+    if (action.type === "language" && s.phase === "lobby" && (action.payload === "ru" || action.payload === "en")) {
       s.language = action.payload;
+      s.wordDeck = action.payload === "en" ? [...ENGLISH_WORDS] : [...WORDS];
+      s.message = tr(s, "Соберите две команды.", "Gather two teams.");
       return;
     }
+    if (!ctx.playerIds.includes(action.playerId)) return;
+    const host = s.order[0] === action.playerId;
     if (action.type === "start" && s.phase === "lobby" && host && s.order.length >= game.minPlayers) {
       startGame(ctx); return;
     }

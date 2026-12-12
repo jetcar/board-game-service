@@ -2,6 +2,19 @@ import assert from "node:assert/strict";
 import { GameRuntime } from "../../sdk/runtime.js";
 import { game } from "./index.js";
 
+{
+  const langRt = new GameRuntime(game, { seed: 7 });
+  const langIds = Array.from({ length: 4 }, (_, i) => langRt.addPlayer(`Player ${i}`));
+  langRt.dispatch({ playerId: "host", type: "language", payload: "en" });
+  assert.equal(langRt.getState().language, "en");
+  const lobbyEnSnap = langRt.snapshot();
+  assert.ok(JSON.stringify(lobbyEnSnap.public).includes("Explain It!"), "lobby public scene translated to English");
+  assert.equal((lobbyEnSnap.players?.[langIds[0]] as { key?: string } | undefined)?.key, "language:en", "player root key reflects language");
+  langRt.dispatch({ playerId: langIds[0], type: "language", payload: "ru" });
+  assert.equal(langRt.getState().language, "ru");
+  console.log("explain-it: language switching OK");
+}
+
 for (const count of [4, 5, 12]) {
   const rt = new GameRuntime(game, { seed: 42 });
   const ids = Array.from({ length: count }, (_, i) => rt.addPlayer(`Игрок ${i + 1}`));
@@ -38,6 +51,8 @@ for (const count of [4, 5, 12]) {
     rt.tick(500);
     assert.equal(s.phase, "last-word");
     rt.dispatch({ playerId: pid, type: "unanswered", payload: s.wordIndex });
+    assert.equal(s.phase, "review");
+    rt.dispatch({ playerId: pid, type: "confirm-results", payload: s.wordIndex });
     assert.equal(s.phase, turn === 7 ? "finished" : "between");
   }
   assert.deepEqual(s.scores, [20, 16]);
@@ -64,6 +79,8 @@ assert.deepEqual(s.scores, [0, 0]);
 rt.dispatch(award);
 rt.dispatch(award);
 assert.deepEqual(s.scores, [0, 1], "opposing team scores the last word exactly once");
+assert.equal(s.phase, "review");
+rt.dispatch({ playerId: ids[0], type: "confirm-results", payload: s.wordIndex });
 assert.equal(s.phase, "between");
 s.scores[1] = 5;
 rt.dispatch({ playerId: ids[1], type: "next" });

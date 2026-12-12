@@ -358,4 +358,14 @@ console.log('Farmfront smoke OK: setup, moves, combat, production, buildings, sp
   console.log(`Farmfront full legal playthrough OK: ${steps} decisions, ${s.turnNumber} turns, ${points(s, leader, true)} VP.`);
 }
 
+// Language switch affects possibleActions labels while defaulting to ru.
+{
+  const ctx = fixture(3);
+  assert.equal(ctx.state.language, 'ru');
+  assert.ok(possibleActions(ctx.state, 'p0').some(a => a.label === 'Начать партию'));
+  ctx.state.language = 'en';
+  assert.ok(possibleActions(ctx.state, 'p0').some(a => a.label === 'Start game'));
+}
+
+
 

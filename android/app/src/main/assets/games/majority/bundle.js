@@ -21,6 +21,7 @@
   }
 
   // src/games/majority/index.ts
+  var tr = (s, ru, en) => s.language === "en" ? en : ru;
   var TOTAL_ROUNDS = 3;
   var REVEAL_MS = 2500;
   var QUESTIONS = [
@@ -30,6 +31,14 @@
     { prompt: "\u041B\u0435\u0442\u043E \u0438\u043B\u0438 \u0437\u0438\u043C\u0430?", a: "\u041B\u0435\u0442\u043E", b: "\u0417\u0438\u043C\u0430" },
     { prompt: "\u041C\u043E\u0440\u0435 \u0438\u043B\u0438 \u0433\u043E\u0440\u044B?", a: "\u041C\u043E\u0440\u0435", b: "\u0413\u043E\u0440\u044B" },
     { prompt: "\u0423\u0442\u0440\u043E \u0438\u043B\u0438 \u0432\u0435\u0447\u0435\u0440?", a: "\u0423\u0442\u0440\u043E", b: "\u0412\u0435\u0447\u0435\u0440" }
+  ];
+  var QUESTIONS_EN = [
+    { prompt: "Cats or dogs?", a: "Cats", b: "Dogs" },
+    { prompt: "Tea or coffee?", a: "Tea", b: "Coffee" },
+    { prompt: "Pizza or sushi?", a: "Pizza", b: "Sushi" },
+    { prompt: "Summer or winter?", a: "Summer", b: "Winter" },
+    { prompt: "Sea or mountains?", a: "Sea", b: "Mountains" },
+    { prompt: "Morning or evening?", a: "Morning", b: "Evening" }
   ];
   function isOption(v) {
     return v === "A" || v === "B";
@@ -50,6 +59,7 @@
     setup() {
       return {
         phase: "voting",
+        language: "ru",
         round: 0,
         scores: {},
         votes: {},
@@ -64,6 +74,11 @@
     },
     onAction(ctx, action) {
       const s = ctx.state;
+      if (action.type === "language" && (action.payload === "ru" || action.payload === "en")) {
+        s.language = action.payload;
+        s.questions = action.payload === "en" ? QUESTIONS_EN : QUESTIONS;
+        return;
+      }
       if (s.phase !== "voting") return;
       if (action.type !== "vote") return;
       if (!isOption(action.payload)) return;
@@ -113,28 +128,28 @@
     const s = ctx.state;
     if (s.phase === "finished") return renderFinished(ctx);
     const q = questionFor(s);
-    const roundLabel = `\u0420\u0430\u0443\u043D\u0434 ${s.round + 1} \u0438\u0437 ${TOTAL_ROUNDS}`;
+    const roundLabel = tr(s, `\u0420\u0430\u0443\u043D\u0434 ${s.round + 1} \u0438\u0437 ${TOTAL_ROUNDS}`, `Round ${s.round + 1} of ${TOTAL_ROUNDS}`);
     if (s.phase === "voting") {
       const voted = ctx.playerIds.filter((id) => s.votes[id] !== void 0).length;
       return column(
         [
-          text("\u0423\u0433\u0430\u0434\u0430\u0439 \u0431\u043E\u043B\u044C\u0448\u0438\u043D\u0441\u0442\u0432\u043E", { size: "xl", weight: "bold" }),
+          text(tr(s, "\u0423\u0433\u0430\u0434\u0430\u0439 \u0431\u043E\u043B\u044C\u0448\u0438\u043D\u0441\u0442\u0432\u043E", "Guess the Majority"), { size: "xl", weight: "bold" }),
           text(roundLabel, { size: "l" }),
           spacer(8),
           text(q.prompt, { size: "l", weight: "bold" }),
           text(`A: ${q.a}`, { size: "m" }),
           text(`B: ${q.b}`, { size: "m" }),
           spacer(12),
-          text(`\u0433\u043E\u043B\u043E\u0441\u0443\u044E\u0442: ${voted}/${ctx.playerCount}`, { size: "m" })
+          text(tr(s, `\u0433\u043E\u043B\u043E\u0441\u0443\u044E\u0442: ${voted}/${ctx.playerCount}`, `voted: ${voted}/${ctx.playerCount}`), { size: "m" })
         ],
         { gap: 12 }
       );
     }
-    const winnerLabel = s.majority === null ? "\u041D\u0438\u0447\u044C\u044F" : `\u041F\u043E\u0431\u0435\u0434\u0438\u043B\u043E: ${s.majority === "A" ? q.a : q.b}`;
+    const winnerLabel = s.majority === null ? tr(s, "\u041D\u0438\u0447\u044C\u044F", "Draw") : tr(s, `\u041F\u043E\u0431\u0435\u0434\u0438\u043B\u043E: ${s.majority === "A" ? q.a : q.b}`, `Winner: ${s.majority === "A" ? q.a : q.b}`);
     return column(
       [
-        text("\u0423\u0433\u0430\u0434\u0430\u0439 \u0431\u043E\u043B\u044C\u0448\u0438\u043D\u0441\u0442\u0432\u043E", { size: "xl", weight: "bold" }),
-        text(`${roundLabel} \u2014 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442`, { size: "l" }),
+        text(tr(s, "\u0423\u0433\u0430\u0434\u0430\u0439 \u0431\u043E\u043B\u044C\u0448\u0438\u043D\u0441\u0442\u0432\u043E", "Guess the Majority"), { size: "xl", weight: "bold" }),
+        text(tr(s, `${roundLabel} \u2014 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442`, `${roundLabel} \u2014 result`), { size: "l" }),
         spacer(8),
         text(q.prompt, { size: "l", weight: "bold" }),
         row([text(`A: ${q.a}`, { size: "m" }), text(String(s.counts.A), { size: "xl", weight: "bold" })], { gap: 12 }),
@@ -149,15 +164,21 @@
     const s = ctx.state;
     const sorted = [...ctx.players].sort((x, y) => (s.scores[y.id] ?? 0) - (s.scores[x.id] ?? 0));
     const rows = sorted.map(
-      (p) => row([text(p.name, { weight: "bold" }), text(`\u043E\u0447\u043A\u0438: ${s.scores[p.id] ?? 0}`, { size: "l" })], { gap: 12 })
+      (p) => row(
+        [
+          text(p.name, { weight: "bold" }),
+          text(tr(s, `\u043E\u0447\u043A\u0438: ${s.scores[p.id] ?? 0}`, `score: ${s.scores[p.id] ?? 0}`), { size: "l" })
+        ],
+        { gap: 12 }
+      )
     );
     return column(
       [
-        text("\u0423\u0433\u0430\u0434\u0430\u0439 \u0431\u043E\u043B\u044C\u0448\u0438\u043D\u0441\u0442\u0432\u043E", { size: "xl", weight: "bold" }),
-        text("\u0418\u0442\u043E\u0433\u0438", { size: "l", weight: "bold" }),
+        text(tr(s, "\u0423\u0433\u0430\u0434\u0430\u0439 \u0431\u043E\u043B\u044C\u0448\u0438\u043D\u0441\u0442\u0432\u043E", "Guess the Majority"), { size: "xl", weight: "bold" }),
+        text(tr(s, "\u0418\u0442\u043E\u0433\u0438", "Results"), { size: "l", weight: "bold" }),
         ...rows,
         spacer(12),
-        text("\u0418\u0433\u0440\u0430 \u043E\u043A\u043E\u043D\u0447\u0435\u043D\u0430", { size: "l", weight: "bold" })
+        text(tr(s, "\u0418\u0433\u0440\u0430 \u043E\u043A\u043E\u043D\u0447\u0435\u043D\u0430", "Game over"), { size: "l", weight: "bold" })
       ],
       { gap: 12 }
     );
@@ -168,8 +189,15 @@
     const q = questionFor(s);
     const myVote = s.votes[id];
     const children = [
+      row(
+        [
+          button("\u0420\u0443\u0441\u0441\u043A\u0438\u0439", "language", { payload: "ru", disabled: s.language === "ru" }),
+          button("English", "language", { payload: "en", disabled: s.language === "en" })
+        ],
+        { gap: 8 }
+      ),
       text(playerName(ctx, id), { size: "l", weight: "bold" }),
-      text(`\u041E\u0447\u043A\u0438: ${s.scores[id] ?? 0}`, { size: "m" }),
+      text(tr(s, `\u041E\u0447\u043A\u0438: ${s.scores[id] ?? 0}`, `Score: ${s.scores[id] ?? 0}`), { size: "m" }),
       spacer(4),
       text(q.prompt, { size: "l", weight: "bold" })
     ];
@@ -178,7 +206,11 @@
         children.push(button(`A: ${q.a}`, "vote", { variant: "primary", payload: "A" }));
         children.push(button(`B: ${q.b}`, "vote", { variant: "primary", payload: "B" }));
       } else {
-        children.push(text(`\u0422\u0432\u043E\u0439 \u0432\u044B\u0431\u043E\u0440: ${myVote === "A" ? q.a : q.b}`, { weight: "bold" }));
+        children.push(
+          text(tr(s, `\u0422\u0432\u043E\u0439 \u0432\u044B\u0431\u043E\u0440: ${myVote === "A" ? q.a : q.b}`, `Your pick: ${myVote === "A" ? q.a : q.b}`), {
+            weight: "bold"
+          })
+        );
         children.push(button(`A: ${q.a}`, "vote", { variant: "ghost", payload: "A", disabled: true }));
         children.push(button(`B: ${q.b}`, "vote", { variant: "ghost", payload: "B", disabled: true }));
       }
@@ -186,35 +218,38 @@
       children.push(text(`A: ${q.a} \u2014 ${s.counts.A}`, { size: "m" }));
       children.push(text(`B: ${q.b} \u2014 ${s.counts.B}`, { size: "m" }));
       if (s.majority === null) {
-        children.push(text("\u041D\u0438\u0447\u044C\u044F \u2014 \u043D\u0438\u043A\u0442\u043E \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0430\u0435\u0442 \u043E\u0447\u043A\u043E"));
+        children.push(text(tr(s, "\u041D\u0438\u0447\u044C\u044F \u2014 \u043D\u0438\u043A\u0442\u043E \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0430\u0435\u0442 \u043E\u0447\u043A\u043E", "Draw \u2014 nobody scores")));
       } else if (myVote === s.majority) {
-        children.push(text("\u0422\u044B \u0443\u0433\u0430\u0434\u0430\u043B \u0431\u043E\u043B\u044C\u0448\u0438\u043D\u0441\u0442\u0432\u043E! +1", { weight: "bold" }));
+        children.push(text(tr(s, "\u0422\u044B \u0443\u0433\u0430\u0434\u0430\u043B \u0431\u043E\u043B\u044C\u0448\u0438\u043D\u0441\u0442\u0432\u043E! +1", "You guessed the majority! +1"), { weight: "bold" }));
       } else {
-        children.push(text("\u0422\u044B \u043D\u0435 \u0443\u0433\u0430\u0434\u0430\u043B \u0431\u043E\u043B\u044C\u0448\u0438\u043D\u0441\u0442\u0432\u043E"));
+        children.push(text(tr(s, "\u0422\u044B \u043D\u0435 \u0443\u0433\u0430\u0434\u0430\u043B \u0431\u043E\u043B\u044C\u0448\u0438\u043D\u0441\u0442\u0432\u043E", "You missed the majority")));
       }
     }
-    return column(children, { gap: 12 });
+    return column(children, { gap: 12, key: `language:${s.language}` });
   }
   function renderPhoneFinished(ctx, id) {
     const s = ctx.state;
     const sorted = [...ctx.players].sort((x, y) => (s.scores[y.id] ?? 0) - (s.scores[x.id] ?? 0));
     const rows = sorted.map(
       (p) => row(
-        [text(p.name, { weight: p.id === id ? "bold" : "normal" }), text(`\u043E\u0447\u043A\u0438: ${s.scores[p.id] ?? 0}`)],
+        [
+          text(p.name, { weight: p.id === id ? "bold" : "normal" }),
+          text(tr(s, `\u043E\u0447\u043A\u0438: ${s.scores[p.id] ?? 0}`, `score: ${s.scores[p.id] ?? 0}`))
+        ],
         { gap: 12 }
       )
     );
     return column(
       [
         text(playerName(ctx, id), { size: "l", weight: "bold" }),
-        text(`\u0422\u0432\u043E\u0439 \u0438\u0442\u043E\u0433: ${s.scores[id] ?? 0} \u043E\u0447\u043A\u043E\u0432`, { size: "l" }),
+        text(tr(s, `\u0422\u0432\u043E\u0439 \u0438\u0442\u043E\u0433: ${s.scores[id] ?? 0} \u043E\u0447\u043A\u043E\u0432`, `Your total: ${s.scores[id] ?? 0} points`), { size: "l" }),
         spacer(4),
-        text("\u0418\u0442\u043E\u0433\u0438", { size: "l", weight: "bold" }),
+        text(tr(s, "\u0418\u0442\u043E\u0433\u0438", "Results"), { size: "l", weight: "bold" }),
         ...rows,
         spacer(8),
-        text("\u0418\u0433\u0440\u0430 \u043E\u043A\u043E\u043D\u0447\u0435\u043D\u0430", { weight: "bold" })
+        text(tr(s, "\u0418\u0433\u0440\u0430 \u043E\u043A\u043E\u043D\u0447\u0435\u043D\u0430", "Game over"), { weight: "bold" })
       ],
-      { gap: 12 }
+      { gap: 12, key: `language:${s.language}` }
     );
   }
 
