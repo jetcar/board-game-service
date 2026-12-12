@@ -1,6 +1,6 @@
 # Board Game Service
 
-A **TV + Phones** multiplayer board game platform. The TV runs the game locally, renders the shared board on the big screen, and connects players' phones over Wi-Fi (or an optional WebSocket relay) so each player sees their own private hand and controls.
+Turn your **TV** into a shared game board and your **phones** (or any browser) into private controllers. No extra accounts required — players join with a room code and a unique name.
 
 ---
 
@@ -18,119 +18,49 @@ A **TV + Phones** multiplayer board game platform. The TV runs the game locally,
 
 ---
 
-## How It Works
+## What to Tell Your AI Agent
 
-1. **TV Host (`android/`, `tv` flavor)** — Runs each game inside an embedded QuickJS engine, displays the shared `public` scene scaled to the TV, and starts:
-   - a WebSocket game server on port `8081`
-   - a built-in web controller HTTP server on port `8082`
-2. **Phone Controllers** — Players join a room by entering the room code and a unique player name using either:
-   - any mobile or desktop browser (`http://<TV_IP>:8082` or `/play` via the catalog server), or
-   - the Android Phone app (`android/`, `phone` flavor)
-3. **Catalog & Relay Server (`src/host/server.ts`)** — A lightweight Node.js server (default port `8080`) that hosts the game catalog (`/`), serves game bundles (`/api/games`), provides an AI Game Studio (`src/ai/`), and acts as a message-only WebSocket relay (`/relay`). The central server never executes game logic itself.
-4. **Declarative Game SDK (`src/sdk/`)** — Games are pure TypeScript modules exporting `setup`, `onJoin`, `onLeave`, `onAction`, and `render(ctx)` returning `{ lobby, public, players }`. Private player state goes strictly into `players[playerId]`.
+You don't need to memorize terminal commands. Open this repo with your AI coding agent and say:
 
----
-
-## Getting Started
-
-### 1. Run the Catalog & Relay Server
-
-```bash
-npm install
-npm start
-```
-
-For development with auto-reload:
-
-```bash
-npm run dev
-```
-
-- Catalog UI: `http://localhost:8080`
-- Games API: `http://localhost:8080/api/games`
-- Web phone controller: `http://localhost:8080/play`
-- Admin token: printed to the server console on startup (set `ADMIN_TOKEN` to use a fixed token).
-- Published games are stored in `game-catalog-data/` (override with `GAME_CATALOG_DIR`).
-
-### 2. Build the Android Apps
-
-From the `android/` directory:
-
-```bash
-# TV host APK
-./gradlew assembleTvDebug
-
-# Phone client APK
-./gradlew assemblePhoneDebug
-```
-
-### 3. Test from a PC Browser Against a Running TV
-
-Start a game on the TV, then open 2–4 browser tabs on your PC pointing to:
-
-```text
-http://<TV_IP>:8082/?room=<ROOM_CODE>&host=<TV_IP>:8081
-```
-
-Enter a unique name in each tab to join as separate players.
-
-### 4. Run Checks
-
-```bash
-npm run typecheck
-npm run smoke
-npm run catalog-smoke
-```
-
-Android unit tests (from `android/`):
-
-```bash
-./gradlew testTvDebugUnitTest testPhoneDebugUnitTest
-```
+- **Set up TV & install the app:**
+  > *"Follow `docs/setup-tv-and-phone.md` with me step by step: help me enable Developer Mode on my TV and install the TV app."*
+- **Install on Android phone too (optional — browsers work without installing):**
+  > *"Install the Phone app on my Android phone following `docs/setup-tv-and-phone.md`."*
+- **Add a brand-new game:**
+  > *"Create a new game `<game-id>` called `<Title>` with rules: `<describe rules>`. Follow `docs/03-sdk-contract.md`, add a smoke test, and verify with `npm run typecheck` and `npm run smoke`."*
+- **Recreate an existing game from scratch (or test another AI model on it):**
+  > *"Build `<game-id>` from scratch using `src/games/<game-id>/AGENT_PROMPT.md`."*
 
 ---
 
-## Adding a New Game
+## Included Games & Agent Prompts
 
-1. **Scaffold from the template:**
+Each game has its own `AGENT_PROMPT.md` so any AI agent/model can recreate it from scratch (and record which model/agent created or tested it):
 
-   ```bash
-   npm run new-game -- my-game "My Game Title"
-   ```
-
-   This creates `src/games/my-game/` with `index.ts`, `smoke.ts`, and `assets/`.
-
-2. **Implement the game** following [`docs/03-sdk-contract.md`](docs/03-sdk-contract.md):
-   - Use only the SDK primitives in `src/sdk/types.ts` and `src/sdk/scene.ts`.
-   - Set `description` and `icon` so the game appears properly in the catalog.
-   - Keep private player data strictly inside `render(ctx).players[pid]`, never in `public`.
-   - Do not access filesystem, network, or timers directly — use `ctx`.
-   - Use local `.js` extensions for relative TypeScript imports (ESM).
-
-3. **Write and run a smoke test** in `src/games/my-game/smoke.ts`:
-
-   ```bash
-   npm run bundle-games
-   npm run typecheck
-   npx tsx src/games/my-game/smoke.ts
-   ```
-
-4. **Publish to the catalog:** Open `http://localhost:8080`, enter the admin token, and upload the built `bundle.js` (plus any extra assets). See [`docs/05-game-distribution.md`](docs/05-game-distribution.md) for API details.
+| Game | Players | Agent Prompt |
+|---|---|---|
+| **Card Battle** (`card-battle`) | 2–8 | [`src/games/card-battle/AGENT_PROMPT.md`](src/games/card-battle/AGENT_PROMPT.md) |
+| **Crown Shards** (`crown-shards`) | 2–4 | [`src/games/crown-shards/AGENT_PROMPT.md`](src/games/crown-shards/AGENT_PROMPT.md) |
+| **Explain It!** (`explain-it`) | 4–12 | [`src/games/explain-it/AGENT_PROMPT.md`](src/games/explain-it/AGENT_PROMPT.md) |
+| **Majority** (`majority`) | 3–8 | [`src/games/majority/AGENT_PROMPT.md`](src/games/majority/AGENT_PROMPT.md) |
+| **Midnight Express** (`midnight-express`) | 1–4 | [`src/games/midnight-express/AGENT_PROMPT.md`](src/games/midnight-express/AGENT_PROMPT.md) |
+| **Mists of Citadel** (`mists-of-citadel`) | 1–5 | [`src/games/mists-of-citadel/AGENT_PROMPT.md`](src/games/mists-of-citadel/AGENT_PROMPT.md) |
+| **Roads & Citadels** (`roads-and-citadels`) | 2–5 | [`src/games/roads-and-citadels/AGENT_PROMPT.md`](src/games/roads-and-citadels/AGENT_PROMPT.md) |
+| **Settlers Isle** (`settlers-isle`) | 3–4 | [`src/games/settlers-isle/AGENT_PROMPT.md`](src/games/settlers-isle/AGENT_PROMPT.md) |
+| **Farmfront** (`farmfront`) | 3–4 | [`src/games/farmfront/AGENT_PROMPT.md`](src/games/farmfront/AGENT_PROMPT.md) |
 
 ---
 
-## Documentation
+## Guides & Docs
 
-- [`docs/01-vision.md`](docs/01-vision.md) — Product vision and scope
-- [`docs/02-architecture.md`](docs/02-architecture.md) — Roles, networking, and rendering
-- [`docs/03-sdk-contract.md`](docs/03-sdk-contract.md) — Game SDK contract
-- [`docs/04-roadmap.md`](docs/04-roadmap.md) — Roadmap
-- [`docs/05-game-distribution.md`](docs/05-game-distribution.md) — Catalog API and distribution
+- **TV & Phone Setup (User + Agent):** [`docs/setup-tv-and-phone.md`](docs/setup-tv-and-phone.md)
+- **Game SDK Contract:** [`docs/03-sdk-contract.md`](docs/03-sdk-contract.md)
+- **Architecture & Distribution:** [`docs/02-architecture.md`](docs/02-architecture.md), [`docs/05-game-distribution.md`](docs/05-game-distribution.md)
 
 ---
 
 ## Community & Links
 
-- **Twitter / X:** [https://x.com/your-handle](https://x.com/your-handle) *(replace with your profile URL)*
-- **Reddit:** [https://www.reddit.com/r/your-community](https://www.reddit.com/r/your-community) *(replace with your subreddit URL)*
-- **Facebook:** [https://www.facebook.com/your-page](https://www.facebook.com/your-page) *(replace with your page URL)*
+- **Twitter / X:** [https://x.com/your-handle](https://x.com/your-handle)
+- **Reddit:** [https://www.reddit.com/r/your-community](https://www.reddit.com/r/your-community)
+- **Facebook:** [https://www.facebook.com/your-page](https://www.facebook.com/your-page)
