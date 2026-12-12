@@ -123,6 +123,7 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
     let mut joined: Option<Joined> = None;
     let mut slow_disconnect = false;
     let mut writer_done = false;
+    let mut graceful_error_close = false;
     let join_deadline = tokio::time::sleep(JOIN_TIMEOUT);
     tokio::pin!(join_deadline);
 
@@ -171,6 +172,7 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
                         code: 1009,
                         reason: "Message too big".into(),
                     })));
+                    graceful_error_close = true;
                 }
                 break;
             }
@@ -391,6 +393,11 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
             let _ = writer.await;
         }
     }
+    if graceful_error_close {
+        // Give the peer a brief window to read the close frame before dropping ws_rx
+        // so Windows TCP does not send RST over unread oversized-frame tail bytes.
+        tokio::time::sleep(Duration::from_millis(150)).await;
+    }
 }
 
 #[tokio::main]
@@ -420,10 +427,7 @@ async fn main() {
         max_phones,
     });
 
-    let app = Router::new()
-        .route("/health", get(health))
-        .route("/relay", get(ws_handler))
-        .with_state(state);
+    let app = build_app(state);
 
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
     info!("boardgame-relay listening on {addr} (max_payload={max_payload}, max_phones={max_phones})");
@@ -438,6 +442,13 @@ async fn main() {
         .expect("server error");
 }
 
+fn build_app(state: Arc<AppState>) -> Router {
+    Router::new()
+        .route("/health", get(health))
+        .route("/relay", get(ws_handler))
+        .with_state(state)
+}
+
 async fn shutdown_signal() {
     if let Err(err) = tokio::signal::ctrl_c().await {
         warn!("ctrl_c handler error: {err}");
@@ -446,7 +457,13 @@ async fn shutdown_signal() {
 
 #[cfg(test)]
 mod tests {
-    use super::is_valid_room;
+    use super::{build_app, is_valid_room, AppState, DEFAULT_MAX_PAYLOAD, DEFAULT_MAX_PHONES};
+    use futures_util::{SinkExt, StreamExt};
+    use serde_json::json;
+    use std::collections::HashMap;
+    use std::sync::Arc;
+    use tokio::sync::RwLock;
+    use tokio_tungstenite::{connect_async, tungstenite::Message as TMsg};
 
     #[test]
     fn validates_room_names() {
@@ -456,5 +473,45 @@ mod tests {
         assert!(!is_valid_room("bad room"));
         assert!(!is_valid_room("bad/room"));
         assert!(!is_valid_room(&"a".repeat(65)));
+    }
+
+    #[tokio::test]
+    async fn oversized_frame_returns_close_1009() {
+        let state = Arc::new(AppState {
+            rooms: RwLock::new(HashMap::new()),
+            max_payload: DEFAULT_MAX_PAYLOAD,
+            max_phones: DEFAULT_MAX_PHONES,
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = build_app(state);
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let url = format!("ws://{addr}/relay");
+        let (mut ws, _) = connect_async(&url).await.unwrap();
+        ws.send(TMsg::Text(
+            json!({ "type": "relay-join", "role": "tv", "room": "OVERSIZE" }).to_string(),
+        ))
+        .await
+        .unwrap();
+        let _ready = ws.next().await.unwrap().unwrap();
+
+        let big = json!({
+            "type": "relay-message",
+            "data": "x".repeat(DEFAULT_MAX_PAYLOAD + 4096)
+        })
+        .to_string();
+        let _ = ws.send(TMsg::Text(big)).await;
+
+        let mut close_code = None;
+        while let Some(item) = ws.next().await {
+            if let Ok(TMsg::Close(frame)) = item {
+                close_code = frame.map(|f| f.code.into());
+                break;
+            }
+        }
+        assert_eq!(close_code, Some(1009u16));
     }
 }
