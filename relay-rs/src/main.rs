@@ -21,10 +21,20 @@ const JOIN_TIMEOUT: Duration = Duration::from_secs(10);
 
 type PeerTx = mpsc::UnboundedSender<Message>;
 
-#[derive(Default)]
 struct Room {
+    id: Uuid,
     tv: Option<PeerTx>,
     phones: HashMap<String, PeerTx>,
+}
+
+impl Default for Room {
+    fn default() -> Self {
+        Self {
+            id: Uuid::new_v4(),
+            tv: None,
+            phones: HashMap::new(),
+        }
+    }
 }
 
 struct AppState {
@@ -41,6 +51,7 @@ enum Role {
 
 struct Joined {
     room_name: String,
+    room_id: Uuid,
     role: Role,
 }
 
@@ -75,10 +86,16 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
 
     let writer = tokio::spawn(async move {
         while let Some(msg) = rx.recv().await {
+            let is_close = matches!(msg, Message::Close(_));
             if ws_tx.send(msg).await.is_err() {
                 break;
             }
+            if is_close {
+                let _ = ws_tx.flush().await;
+                break;
+            }
         }
+        let _ = ws_tx.close().await;
     });
 
     let mut joined: Option<Joined> = None;
@@ -176,9 +193,11 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
                     }
 
                     if role == "tv" {
+                        room.id = Uuid::new_v4();
                         room.tv = Some(tx.clone());
                         joined = Some(Joined {
                             room_name: room_name.to_string(),
+                            room_id: room.id,
                             role: Role::Tv,
                         });
                         send_json(&tx, json!({ "type": "relay-ready" }));
@@ -188,6 +207,7 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
                         room.phones.insert(client_id.clone(), tx.clone());
                         joined = Some(Joined {
                             room_name: room_name.to_string(),
+                            room_id: room.id,
                             role: Role::Phone {
                                 client_id: client_id.clone(),
                             },
@@ -226,6 +246,9 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
                 let Some(room) = rooms.get(&j.room_name) else {
                     break;
                 };
+                if room.id != j.room_id {
+                    break;
+                }
 
                 match &j.role {
                     Role::Phone { client_id } => {
@@ -263,7 +286,10 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
                 })));
                 break;
             }
-            Message::Close(_) => break,
+            Message::Close(frame) => {
+                let _ = tx.send(Message::Close(frame));
+                break;
+            }
             Message::Ping(_) | Message::Pong(_) => {}
         }
     }
@@ -271,30 +297,32 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
     if let Some(j) = joined {
         let mut rooms = state.rooms.write().await;
         if let Some(room) = rooms.get_mut(&j.room_name) {
-            match j.role {
-                Role::Tv => {
-                    room.tv = None;
-                    for (_, phone_tx) in room.phones.drain() {
-                        let _ = phone_tx.send(Message::Close(Some(CloseFrame {
-                            code: 1012,
-                            reason: "TV disconnected".into(),
-                        })));
+            if room.id == j.room_id {
+                match j.role {
+                    Role::Tv => {
+                        room.tv = None;
+                        for (_, phone_tx) in room.phones.drain() {
+                            let _ = phone_tx.send(Message::Close(Some(CloseFrame {
+                                code: 1012,
+                                reason: "TV disconnected".into(),
+                            })));
+                        }
+                        info!(room = %j.room_name, "tv disconnected");
                     }
-                    info!(room = %j.room_name, "tv disconnected");
-                }
-                Role::Phone { client_id } => {
-                    room.phones.remove(&client_id);
-                    if let Some(tv_tx) = &room.tv {
-                        send_json(
-                            tv_tx,
-                            json!({ "type": "relay-left", "clientId": client_id }),
-                        );
+                    Role::Phone { client_id } => {
+                        room.phones.remove(&client_id);
+                        if let Some(tv_tx) = &room.tv {
+                            send_json(
+                                tv_tx,
+                                json!({ "type": "relay-left", "clientId": client_id }),
+                            );
+                        }
+                        info!(room = %j.room_name, client_id = %client_id, "phone left");
                     }
-                    info!(room = %j.room_name, client_id = %client_id, "phone left");
                 }
-            }
-            if room.tv.is_none() && room.phones.is_empty() {
-                rooms.remove(&j.room_name);
+                if room.tv.is_none() && room.phones.is_empty() {
+                    rooms.remove(&j.room_name);
+                }
             }
         }
     }
