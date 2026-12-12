@@ -122,6 +122,7 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
 
     let mut joined: Option<Joined> = None;
     let mut slow_disconnect = false;
+    let mut writer_done = false;
     let join_deadline = tokio::time::sleep(JOIN_TIMEOUT);
     tokio::pin!(join_deadline);
 
@@ -140,6 +141,10 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
                     slow_disconnect = true;
                     break;
                 }
+                _ = &mut writer => {
+                    writer_done = true;
+                    break;
+                }
                 msg = ws_rx.next() => msg,
             }
         } else {
@@ -147,6 +152,10 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
                 _ = overflow.notified() => {
                     warn!("disconnecting slow peer (outgoing queue full)");
                     slow_disconnect = true;
+                    break;
+                }
+                _ = &mut writer => {
+                    writer_done = true;
                     break;
                 }
                 msg = ws_rx.next() => msg,
@@ -370,15 +379,17 @@ async fn handle_socket(socket: WebSocket, state: Arc<AppState>) {
     }
 
     drop(peer);
-    if slow_disconnect {
-        writer_abort.abort();
-        let _ = writer.await;
-    } else if tokio::time::timeout(Duration::from_secs(2), &mut writer)
-        .await
-        .is_err()
-    {
-        writer_abort.abort();
-        let _ = writer.await;
+    if !writer_done {
+        if slow_disconnect {
+            writer_abort.abort();
+            let _ = writer.await;
+        } else if tokio::time::timeout(Duration::from_secs(2), &mut writer)
+            .await
+            .is_err()
+        {
+            writer_abort.abort();
+            let _ = writer.await;
+        }
     }
 }
 
