@@ -61,6 +61,7 @@ import org.json.JSONObject
 
 private const val PORT = 8081
 private const val WEB_PORT = 8082
+private const val DEFAULT_RELAY_URL = "wss://relay.passi.cloud/relay"
 
 private fun buildUniversalJoinUrl(catalogUrl: String, tvIp: String, wsPort: Int, webPort: Int, roomCode: String, relayUri: String?): String {
     val enc = { s: String -> URLEncoder.encode(s, "UTF-8") }
@@ -172,8 +173,15 @@ fun TvHostScreen(initialGameId: String? = null, onBack: () -> Unit = {}) {
             }
         }
     } else {
-        val relayUri = catalogUrl.trim().takeIf { it.isNotBlank() }?.let {
-            it.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "ws://")
+        val cleanCatalog = catalogUrl.trim()
+        val isLocalCatalog = cleanCatalog.isBlank() ||
+            cleanCatalog.contains("10.0.2.2") ||
+            cleanCatalog.contains("127.0.0.1") ||
+            cleanCatalog.contains("localhost")
+        val relayUri = if (isLocalCatalog) {
+            DEFAULT_RELAY_URL
+        } else {
+            cleanCatalog.replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "ws://")
                 .replaceFirst(Regex("^https://", RegexOption.IGNORE_CASE), "wss://")
                 .trimEnd('/') + "/relay"
         }

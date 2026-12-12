@@ -485,7 +485,7 @@
       sessionStorage.setItem("bg-active-room", JSON.stringify({ room, directHost }));
       showError("");
 
-      const defaultRelay = `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/relay`;
+      const defaultRelay = "wss://relay.passi.cloud/relay";
       const targetUrl = useRelay
         ? (relayParam || defaultRelay)
         : (directHost.startsWith("ws://") || directHost.startsWith("wss://") ? directHost : `ws://${directHost}`);
@@ -560,7 +560,7 @@
         clearTimeout(joinTimer);
         clearInterval(pingTimer);
         if (ws !== socket) return;
-        if (!connectedToRoom && !useRelay && !fallbackTried && (relayParam || location.port === "8080" || location.protocol === "https:")) {
+        if (!connectedToRoom && !useRelay && !fallbackTried) {
           fallbackTried = true;
           connect(true);
           return;
@@ -581,8 +581,8 @@
 
     joinBtn.addEventListener("click", () => {
       fallbackTried = false;
-      // On HTTPS pages browsers block insecure ws:// LAN connections, so prefer wss:// relay first
-      const preferRelay = location.protocol === "https:" && Boolean(relayParam);
+      // On HTTPS pages browsers block insecure ws:// LAN connections, and empty host uses relay directly
+      const preferRelay = location.protocol === "https:" || !hostInput.value.trim();
       connect(preferRelay);
     });
     document.addEventListener("visibilitychange", () => {

@@ -41,6 +41,8 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import org.json.JSONObject
 
+private const val DEFAULT_RELAY_URL = "wss://relay.passi.cloud/relay"
+
 private data class JoinLink(val host: String, val room: String, val relay: String?)
 
 private fun parseJoinContent(content: String): JoinLink? {
@@ -106,10 +108,11 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
     fun connectToRoom(hostAddress: String, roomCode: String, relayAddress: String? = null) {
         val cleanHost = hostAddress.trim()
         val cleanRoom = roomCode.trim().uppercase()
+        val effectiveRelay = relayAddress?.trim()?.takeIf { it.isNotBlank() } ?: DEFAULT_RELAY_URL
         host = cleanHost
         room = cleanRoom
-        savedRelay = relayAddress
-        saveActiveRoom(cleanHost, cleanRoom, relayAddress)
+        savedRelay = effectiveRelay
+        saveActiveRoom(cleanHost, cleanRoom, effectiveRelay)
         connectionAttempt++
         val attempt = connectionAttempt
         client?.close()
@@ -119,8 +122,8 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
         stage = "connecting"
         try {
         val c = PhoneClient(
-            uri = "ws://$cleanHost",
-            relayUri = relayAddress,
+            uri = if (cleanHost.isNotBlank()) "ws://$cleanHost" else effectiveRelay,
+            relayUri = effectiveRelay,
             roomCode = cleanRoom,
             name = name.trim().ifBlank { "Игрок" },
             onScene = { scene -> mainHandler.post { if (attempt == connectionAttempt) { sceneJson = scene.toString(); error = null; stage = "playing" } } },
@@ -129,8 +132,8 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
             onHostLeft = { mainHandler.post { if (attempt == connectionAttempt) { stage = "join"; sceneJson = null; error = "Связь с ТВ прервалась. Нажмите «Вернуться в игру»." } } },
         )
         client = c
-        // A QR contains the TV's LAN address. Use it immediately; relay is a bounded fallback.
-        c.connect()
+        // A QR contains the TV's LAN address. Try direct first; relay is the automatic fallback.
+        if (cleanHost.isNotBlank()) c.connect() else c.connectViaRelayFirst()
         } catch (_: Exception) {
             client?.close()
             stage = "join"
@@ -164,7 +167,7 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
                 val h = preferences.getString("last-host", "").orEmpty()
                 val r = preferences.getString("last-room", "").orEmpty()
                 val rel = preferences.getString("last-relay", null)
-                if (h.isNotBlank() && r.isNotBlank() && client?.isOpen() != true) {
+                if (r.isNotBlank() && client?.isOpen() != true) {
                     connectToRoom(h, r, rel)
                 }
             }
@@ -211,7 +214,7 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
                     )
                 }
             }
-            if (host.isNotBlank() && room.isNotBlank()) {
+            if (room.isNotBlank()) {
                 Button(
                     onClick = { connectToRoom(host, room, savedRelay) },
                     modifier = Modifier.fillMaxWidth().height(56.dp),
@@ -243,7 +246,7 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
                         OutlinedTextField(
                             value = host,
                             onValueChange = { host = it },
-                            label = { Text("Хост / адрес") },
+                            label = { Text("Хост / адрес (необязательно для relay)") },
                             placeholder = { Text("Например, 192.168.1.10:8081") },
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth(),
@@ -260,7 +263,7 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
                         )
                         Button(
                             onClick = { connectToRoom(host, room) },
-                            enabled = host.isNotBlank() && room.isNotBlank(),
+                            enabled = room.isNotBlank(),
                             modifier = Modifier.fillMaxWidth().height(56.dp),
                             shape = RoundedCornerShape(18.dp),
                             colors = ButtonDefaults.buttonColors(
