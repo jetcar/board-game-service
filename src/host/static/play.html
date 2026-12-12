@@ -741,6 +741,11 @@
       const directHost = hostInput.value.trim();
       if (!name) { showError("Введите имя игрока."); return; }
       if (!room) { showError("Введите код комнаты с телевизора."); return; }
+      let clientToken = localStorage.getItem("bg-client-token");
+      if (!clientToken) {
+        clientToken = (crypto && crypto.randomUUID) ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        localStorage.setItem("bg-client-token", clientToken);
+      }
       localStorage.setItem("bg-player-name", name);
       sessionStorage.setItem("bg-active-room", JSON.stringify({ room, directHost }));
       showError("");
@@ -767,7 +772,7 @@
         if (useRelay) {
           socket.send(JSON.stringify({ type: "relay-join", role: "phone", room }));
         } else {
-          socket.send(JSON.stringify({ type: "hello", role: "phone", room, name }));
+          socket.send(JSON.stringify({ type: "hello", role: "phone", room, name, token: clientToken }));
         }
       });
 
@@ -800,7 +805,7 @@
         try { env = JSON.parse(ev.data); } catch { return; }
         if (useRelay) {
           if (env.type === "relay-ready") {
-            sendRaw({ type: "hello", role: "phone", room, name });
+            sendRaw({ type: "hello", role: "phone", room, name, token: clientToken });
             pingTimer = setInterval(() => {
               if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "relay-ping" }));
             }, 25000);
@@ -855,7 +860,8 @@
         if (s.room) {
           roomInput.value = s.room;
           if (s.directHost) hostInput.value = s.directHost;
-          connect(!s.directHost);
+          fallbackTried = false;
+          connect(location.protocol === "https:" || !s.directHost);
         }
       } catch {}
     });

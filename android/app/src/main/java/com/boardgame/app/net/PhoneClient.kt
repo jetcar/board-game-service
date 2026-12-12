@@ -19,6 +19,7 @@ class PhoneClient(
     private val onError: (String) -> Unit,
     private val onHostLeft: () -> Unit,
     private val joinTimeoutMs: Long = 6_000,
+    private val token: String? = null,
 ) {
     @Volatile private var ws: WebSocketClient? = null
     private var relayMode = false
@@ -160,6 +161,7 @@ class PhoneClient(
             .put("role", "phone")
             .put("room", roomCode)
             .put("name", name)
+            .apply { if (!token.isNullOrBlank()) put("token", token) }
             .toString()
         sendApp(hello)
     }

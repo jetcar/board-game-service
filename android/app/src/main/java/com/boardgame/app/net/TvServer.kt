@@ -25,6 +25,7 @@ class TvServer(
     private val playerByPeer = mutableMapOf<String, String>()
     private val pidByName = mutableMapOf<String, String>()
     private val nameByPid = mutableMapOf<String, String>()
+    private val tokenByPid = mutableMapOf<String, String>()
     private val lastPhoneScenes = mutableMapOf<String, String>()
     @Volatile private var phoneCount = 0
     val connectedPhoneCount: Int get() = phoneCount
@@ -122,10 +123,19 @@ class TvServer(
             return
         }
         val key = name.lowercase()
+        val token = msg.optString("token", "").trim()
         val existingPid = pidByName[key]
         if (existingPid != null && phones.containsKey(existingPid)) {
-            sendTo(peer, JSONObject().put("type", "error").put("message", "Имя «$name» уже занято."))
-            return
+            if (token.isNotEmpty() && tokenByPid[existingPid] == token) {
+                phones.remove(existingPid)?.let { old ->
+                    playerByPeer.remove(old.id)
+                    runCatching { old.direct?.close() }
+                }
+                Log.i("BoardGame", "player replaced active session: $name -> $existingPid")
+            } else {
+                sendTo(peer, JSONObject().put("type", "error").put("message", "Имя «$name» уже занято."))
+                return
+            }
         }
         val pid = if (existingPid != null) {
             Log.i("BoardGame", "player rejoined: $name -> $existingPid")
@@ -137,6 +147,7 @@ class TvServer(
             nameByPid[created] = key
             created
         }
+        if (token.isNotEmpty()) tokenByPid[pid] = token
         phones[pid] = peer
         phoneCount = phones.size
         playerByPeer[peer.id] = pid
@@ -155,6 +166,7 @@ class TvServer(
         val inLobby = runCatching { engine.snapshot().optBoolean("lobby", false) }.getOrDefault(false)
         if (inLobby) {
             nameByPid.remove(pid)?.let { pidByName.remove(it) }
+            tokenByPid.remove(pid)
             engine.removePlayer(pid)
         } else {
             Log.i("BoardGame", "player disconnected mid-game (kept slot for rejoin): $pid")

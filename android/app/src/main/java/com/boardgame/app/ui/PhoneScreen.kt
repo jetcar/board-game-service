@@ -80,6 +80,10 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val preferences = remember(context) { context.getSharedPreferences("player-profile", Context.MODE_PRIVATE) }
+    val clientToken = remember(preferences) {
+        preferences.getString("client-token", null)?.takeIf { it.isNotBlank() }
+            ?: java.util.UUID.randomUUID().toString().also { preferences.edit().putString("client-token", it).apply() }
+    }
     var stage by remember { mutableStateOf("join") }
     var name by remember(preferences) { mutableStateOf(preferences.getString("name", "") ?: "") }
     var host by remember(preferences) { mutableStateOf(preferences.getString("last-host", "") ?: "") }
@@ -130,6 +134,7 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
             onAssets = { assets -> mainHandler.post { if (attempt == connectionAttempt) assetJson = assets.keys().asSequence().associateWith { assets.optString(it) } } },
             onError = { e -> mainHandler.post { if (attempt == connectionAttempt) { error = e; stage = "join" } } },
             onHostLeft = { mainHandler.post { if (attempt == connectionAttempt) { stage = "join"; sceneJson = null; error = "Связь с ТВ прервалась. Нажмите «Вернуться в игру»." } } },
+            token = clientToken,
         )
         client = c
         // A QR contains the TV's LAN address. Try direct first; relay is the automatic fallback.
