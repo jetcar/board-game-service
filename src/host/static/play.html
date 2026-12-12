@@ -501,6 +501,7 @@
             const vertexPos = new Map();
             const edgePos = new Map();
             const edgeSea = new Map();
+            const hexCenter = new Map();
             const atlasImg = getImageObj(node.asset || "atlas");
             const CELL = { wood: [0, 0], grain: [1, 0], wool: [2, 0], brick: [0, 1], ore: [1, 1], desert: [2, 1] };
             const FALLBACK = { wood: "#2e6c3b", grain: "#d4ad3e", wool: "#7ab34d", brick: "#b85c38", ore: "#707a86", desert: "#d6b472" };
@@ -508,6 +509,7 @@
             for (const hex of hexes) {
               const cx = cx0 + hexW * (hex.q + hex.r * 0.5);
               const cy = cy0 + 1.5 * R * hex.r;
+              hexCenter.set(hex.id, [cx, cy]);
               const corners = Array.from({ length: 6 }, (_, i) => {
                 const a = (30 + 60 * i) * Math.PI / 180;
                 return [cx + R * Math.cos(a), cy + R * Math.sin(a)];
@@ -576,6 +578,14 @@
                   c.arc(sx + d * sp, cyC + R * 0.16, R * 0.026, 0, Math.PI * 2);
                   c.fill();
                 }
+              }
+              if (hex.id === node.robber) {
+                const rx = cx + R * 0.34, ry = cy + R * 0.22, rs = R * 0.22;
+                c.fillStyle = "#18181e";
+                c.strokeStyle = "#ef4444";
+                c.lineWidth = 2 * dpr;
+                c.beginPath(); c.arc(rx, ry - rs * 0.55, rs * 0.42, 0, Math.PI * 2); c.fill(); c.stroke();
+                c.beginPath(); c.roundRect(rx - rs * 0.55, ry - rs * 0.2, rs * 1.1, rs * 1.05, rs * 0.3); c.fill(); c.stroke();
               }
             }
 
@@ -646,10 +656,21 @@
               c.closePath(); c.fill(); c.stroke();
             }
 
-            // Highlighted interactive build hints (only legal targets)
+            // Highlighted interactive build / robber hints (only legal targets)
             hitTargets.length = 0;
             for (const t of node.targets || []) {
-              if (t.kind === "road") {
+              if (t.kind === "hex") {
+                const pos = hexCenter.get(t.id);
+                if (!pos) continue;
+                const [hx, hy] = pos;
+                c.beginPath(); c.arc(hx, hy, 12 * dpr, 0, Math.PI * 2);
+                c.fillStyle = "rgba(239, 68, 68, 0.88)"; c.fill();
+                c.lineWidth = 2.2 * dpr; c.strokeStyle = "#ffffff"; c.stroke();
+                c.fillStyle = "#ffffff"; c.font = `bold ${12 * dpr}px sans-serif`;
+                c.textAlign = "center"; c.textBaseline = "middle";
+                c.fillText("✕", hx, hy + 0.5 * dpr);
+                hitTargets.push({ x: hx, y: hy, t });
+              } else if (t.kind === "road") {
                 const seg = edgePos.get(t.id);
                 if (!seg) continue;
                 const [a, b] = seg;

@@ -584,10 +584,12 @@ private fun drawSettlersBoard(
     val vertexPos = mutableMapOf<String, Pair<Float, Float>>()
     val edgePos = mutableMapOf<String, Pair<Pair<Float, Float>, Pair<Float, Float>>>()
     val edgeSeaTile = mutableMapOf<String, Pair<Float, Float>>()
+    val hexCenter = mutableMapOf<String, Pair<Float, Float>>()
 
     for (hex in board.hexes) {
         val cx = cx0 + hexW * (hex.q + hex.r * 0.5f)
         val cy = cy0 + 1.5f * radius * hex.r
+        hexCenter[hex.id] = Pair(cx, cy)
         val corners = Array(6) { i ->
             val angle = Math.toRadians(30.0 + 60.0 * i)
             Pair(cx + radius * kotlin.math.cos(angle).toFloat(), cy + radius * kotlin.math.sin(angle).toFloat())
@@ -686,6 +688,20 @@ private fun drawSettlersBoard(
             for (d in 0 until dots) {
                 canvas.drawCircle(startX + d * dotSpacing, dotY, radius * 0.026f, paint)
             }
+        }
+        if (hex.id == board.robber) {
+            val rx = cx + radius * 0.34f
+            val ry = cy + radius * 0.22f
+            val rSize = radius * 0.22f
+            paint.style = Paint.Style.FILL
+            paint.color = android.graphics.Color.rgb(24, 24, 30)
+            canvas.drawCircle(rx, ry - rSize * 0.55f, rSize * 0.42f, paint)
+            canvas.drawRoundRect(rx - rSize * 0.55f, ry - rSize * 0.2f, rx + rSize * 0.55f, ry + rSize * 0.85f, rSize * 0.3f, rSize * 0.3f, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2f * density
+            paint.color = android.graphics.Color.rgb(239, 68, 68)
+            canvas.drawCircle(rx, ry - rSize * 0.55f, rSize * 0.42f, paint)
+            canvas.drawRoundRect(rx - rSize * 0.55f, ry - rSize * 0.2f, rx + rSize * 0.55f, ry + rSize * 0.85f, rSize * 0.3f, rSize * 0.3f, paint)
         }
     }
 
@@ -821,9 +837,25 @@ private fun drawSettlersBoard(
         }
     }
 
-    // Interactive build hints (only legal targets)
+    // Interactive build / robber hints (only legal targets)
     for (target in board.targets) {
-        if (target.kind == "road") {
+        if (target.kind == "hex") {
+            val pos = hexCenter[target.id] ?: continue
+            val (hx, hy) = pos
+            paint.style = Paint.Style.FILL
+            paint.color = android.graphics.Color.argb(225, 239, 68, 68)
+            canvas.drawCircle(hx, hy, 12f * density, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2.2f * density
+            paint.color = android.graphics.Color.WHITE
+            canvas.drawCircle(hx, hy, 12f * density, paint)
+            paint.style = Paint.Style.FILL
+            paint.color = android.graphics.Color.WHITE
+            paint.textAlign = Paint.Align.CENTER
+            paint.isFakeBoldText = true
+            paint.textSize = 12f * density
+            canvas.drawText("✕", hx, hy + 4.2f * density, paint)
+        } else if (target.kind == "road") {
             val seg = edgePos[target.id] ?: continue
             val (a, b) = seg
             val mx = (a.first + b.first) / 2f
@@ -879,9 +911,11 @@ private fun findSettlersTargetHit(
     val cy0 = height / 2f
     val vertexPos = mutableMapOf<String, Pair<Float, Float>>()
     val edgeMid = mutableMapOf<String, Pair<Float, Float>>()
+    val hexCenter = mutableMapOf<String, Pair<Float, Float>>()
     for (hex in board.hexes) {
         val cx = cx0 + hexW * (hex.q + hex.r * 0.5f)
         val cy = cy0 + 1.5f * radius * hex.r
+        hexCenter[hex.id] = Pair(cx, cy)
         val corners = Array(6) { i ->
             val a = Math.toRadians(30.0 + 60.0 * i)
             Pair(cx + radius * kotlin.math.cos(a).toFloat(), cy + radius * kotlin.math.sin(a).toFloat())
@@ -896,7 +930,11 @@ private fun findSettlersTargetHit(
     var best: SceneNode.SettlersTarget? = null
     var bestDist = 26f * density
     for (t in board.targets) {
-        val pos = if (t.kind == "road") edgeMid[t.id] else vertexPos[t.id]
+        val pos = when (t.kind) {
+            "road" -> edgeMid[t.id]
+            "hex" -> hexCenter[t.id]
+            else -> vertexPos[t.id]
+        }
         if (pos == null) continue
         val d = kotlin.math.hypot(pos.first - tap.x, pos.second - tap.y)
         if (d < bestDist) {

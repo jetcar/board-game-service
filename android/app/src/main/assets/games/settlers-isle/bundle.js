@@ -42,6 +42,7 @@
     settlement: { wood: 1, brick: 1, grain: 1, wool: 1 },
     city: { grain: 2, ore: 3 }
   };
+  var DEV_COST = { grain: 1, wool: 1, ore: 1 };
   var emptyStock = () => ({ wood: 0, brick: 0, grain: 0, wool: 0, ore: 0 });
   function createBoard() {
     const vertices = {}, edges = {}, hexes = [];
@@ -116,9 +117,35 @@
     return best;
   }
   function points(s, pid) {
-    return Object.values(s.buildings).reduce((sum, b) => sum + (b.owner === pid ? b.level : 0), 0);
+    return Object.values(s.buildings).reduce((sum, b) => sum + (b.owner === pid ? b.level : 0), 0) + (s.vpCards?.[pid] ?? 0);
+  }
+  function longestRoad(s, pid) {
+    const ownEdges = Object.keys(s.roads).filter((e) => s.roads[e] === pid);
+    if (ownEdges.length === 0) return 0;
+    const used = /* @__PURE__ */ new Set();
+    const dfs = (vid, allowPass) => {
+      if (!allowPass) return 0;
+      let best = 0;
+      for (const eid of s.board.vertices[vid]?.edges ?? []) {
+        if (s.roads[eid] !== pid || used.has(eid)) continue;
+        const other = s.board.edges[eid].ends.find((v) => v !== vid);
+        const blocked = !!s.buildings[other] && s.buildings[other].owner !== pid;
+        used.add(eid);
+        best = Math.max(best, 1 + dfs(other, !blocked));
+        used.delete(eid);
+      }
+      return best;
+    };
+    let maxLen = 0;
+    for (const eid of ownEdges) {
+      for (const start of s.board.edges[eid].ends) {
+        maxLen = Math.max(maxLen, dfs(start, true));
+      }
+    }
+    return maxLen;
   }
   function canAfford(s, pid, kind) {
+    if (kind === "road" && s.freeRoads > 0) return true;
     return !!s.stock[pid] && RESOURCES.every((r) => s.stock[pid][r] >= (COSTS[kind][r] ?? 0));
   }
   function clearSite(s, id) {
@@ -140,7 +167,8 @@
   }
   function construct(s, pid, kind, id) {
     if (!legalBuild(s, pid, kind, id) || !canAfford(s, pid, kind)) return false;
-    for (const resource of RESOURCES) s.stock[pid][resource] -= COSTS[kind][resource] ?? 0;
+    if (kind === "road" && s.freeRoads > 0) s.freeRoads--;
+    else for (const resource of RESOURCES) s.stock[pid][resource] -= COSTS[kind][resource] ?? 0;
     if (kind === "road") s.roads[id] = pid;
     else s.buildings[id] = { owner: pid, level: kind === "city" ? 2 : 1 };
     if (points(s, pid) >= 10) {
@@ -149,17 +177,130 @@
     }
     return true;
   }
+  function createDevDeck(rng) {
+    const deck = [
+      "vp",
+      "vp",
+      "vp",
+      "vp",
+      "vp",
+      "roads",
+      "roads",
+      "roads",
+      "plenty",
+      "plenty",
+      "plenty",
+      "monopoly",
+      "monopoly",
+      "monopoly"
+    ];
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    return deck;
+  }
+  function canBuyDev(s, pid) {
+    return s.devDeck.length > 0 && !!s.stock[pid] && RESOURCES.every((r) => s.stock[pid][r] >= (DEV_COST[r] ?? 0));
+  }
+  function buyDevCard(s, pid) {
+    var _a;
+    if (!canBuyDev(s, pid)) return null;
+    for (const r of RESOURCES) s.stock[pid][r] -= DEV_COST[r] ?? 0;
+    const card = s.devDeck.pop();
+    if (card === "vp") {
+      s.vpCards[pid] = (s.vpCards[pid] ?? 0) + 1;
+      if (points(s, pid) >= 10) {
+        s.winner = pid;
+        s.phase = "finished";
+      }
+    } else {
+      ((_a = s.devCards)[pid] ?? (_a[pid] = [])).push(card);
+    }
+    return card;
+  }
+  function playDevCard(s, pid, index) {
+    const hand = s.devCards[pid];
+    if (!hand || index < 0 || index >= hand.length || s.pendingCard) return null;
+    const [card] = hand.splice(index, 1);
+    if (card === "roads") {
+      s.freeRoads += 2;
+      s.menu = "road";
+    } else if (card === "plenty") {
+      s.pendingCard = "plenty";
+      s.plentyLeft = 2;
+      s.menu = null;
+    } else if (card === "monopoly") {
+      s.pendingCard = "monopoly";
+      s.menu = null;
+    }
+    return card;
+  }
   function produce(s, roll) {
+    var _a;
+    const gained = {};
     for (const hex of s.board.hexes) {
-      if (hex.terrain === "desert" || hex.number !== roll) continue;
+      if (hex.terrain === "desert" || hex.number !== roll || hex.id === s.robber) continue;
       for (const vid of hex.vertices) {
         const building = s.buildings[vid];
-        if (building && s.stock[building.owner]) s.stock[building.owner][hex.terrain] += building.level;
+        if (building && s.stock[building.owner]) {
+          s.stock[building.owner][hex.terrain] += building.level;
+          const entry = gained[_a = building.owner] ?? (gained[_a] = {});
+          entry[hex.terrain] = (entry[hex.terrain] ?? 0) + building.level;
+        }
       }
     }
+    return gained;
   }
-  function startIsland(s) {
-    for (const pid of s.order) s.stock[pid] = { wood: 2, brick: 2, grain: 1, wool: 1, ore: 0 };
+  function discardOverSeven(s, rng) {
+    const dropped = {};
+    for (const pid of s.order) {
+      const pool = [];
+      for (const r of RESOURCES) {
+        for (let i = 0; i < (s.stock[pid]?.[r] ?? 0); i++) pool.push(r);
+      }
+      if (pool.length <= 7) continue;
+      const count = Math.floor(pool.length / 2);
+      for (let i = 0; i < count; i++) {
+        const idx = Math.floor(rng() * pool.length);
+        const [res] = pool.splice(idx, 1);
+        s.stock[pid][res]--;
+      }
+      dropped[pid] = count;
+    }
+    return dropped;
+  }
+  function moveRobber(s, pid, hexId, rng) {
+    const hex = s.board.hexes.find((h) => h.id === hexId);
+    if (!hex || hex.id === s.robber) return null;
+    s.robber = hex.id;
+    const victims = [...new Set(hex.vertices.map((v) => s.buildings[v]?.owner).filter(
+      (owner) => !!owner && owner !== pid && RESOURCES.some((r) => (s.stock[owner]?.[r] ?? 0) > 0)
+    ))];
+    if (victims.length === 0) return null;
+    const victim = victims[Math.floor(rng() * victims.length)];
+    const pool = [];
+    for (const r of RESOURCES) {
+      for (let i = 0; i < (s.stock[victim]?.[r] ?? 0); i++) pool.push(r);
+    }
+    const stolen = pool[Math.floor(rng() * pool.length)];
+    s.stock[victim][stolen]--;
+    s.stock[pid][stolen]++;
+    return { stolenFrom: victim, resource: stolen };
+  }
+  function startIsland(s, rng = () => 0.5) {
+    s.robber = s.board.hexes.find((h) => h.terrain === "desert")?.id ?? s.board.hexes[0].id;
+    s.devDeck = createDevDeck(rng);
+    s.devCards = {};
+    s.vpCards = {};
+    s.freeRoads = 0;
+    s.pendingCard = null;
+    s.plentyLeft = 0;
+    for (const pid of s.order) {
+      s.stock[pid] = { wood: 2, brick: 2, grain: 1, wool: 1, ore: 0 };
+      s.devCards[pid] = [];
+      s.vpCards[pid] = 0;
+    }
     for (let round = 0; round < 2; round++) for (let seat = 0; seat < s.order.length; seat++) {
       const pid = s.order[seat], angle = (seat / s.order.length + round / (2 * s.order.length)) * 2 * Math.PI;
       const tx = Math.cos(angle) * 3.3, ty = Math.sin(angle) * 3.3;
@@ -195,6 +336,12 @@
   var MARKS = ["\u{1F7E0}", "\u{1F535}", "\u{1F7E3}", "\u{1F7E2}"];
   var BUILDS = ["road", "settlement", "city"];
   var BUILD_LABEL = { road: "\u0414\u043E\u0440\u043E\u0433\u0430", settlement: "\u041F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u0435", city: "\u0413\u043E\u0440\u043E\u0434" };
+  var DEV_LABEL = {
+    vp: "\u{1F3DB} \u041F\u0430\u043C\u044F\u0442\u043D\u0438\u043A (+1 \u041F\u041E)",
+    roads: "\u{1F6E3} \u0414\u043E\u0440\u043E\u0433\u0438 (2 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E)",
+    plenty: "\u{1F33E} \u0423\u0440\u043E\u0436\u0430\u0439 (+2 \u0440\u0435\u0441\u0443\u0440\u0441\u0430)",
+    monopoly: "\u{1F4B0} \u041C\u043E\u043D\u043E\u043F\u043E\u043B\u0438\u044F (\u0437\u0430\u0431\u0440\u0430\u0442\u044C \u0443 \u0432\u0441\u0435\u0445)"
+  };
   var VERTEX_DIRS = ["\u042E\u0412", "\u042E", "\u042E\u0417", "\u0421\u0417", "\u0421", "\u0421\u0412"];
   var EDGE_DIRS = ["\u042E\u0412", "\u042E\u0417", "\u0417", "\u0421\u0417", "\u0421\u0412", "\u0412"];
   var active = (s) => s.order[s.turn % s.order.length] ?? "";
@@ -204,6 +351,7 @@
   var costLabel = (kind) => RESOURCES.filter((r) => COSTS[kind][r]).map((r) => `${ICON[r]}${COSTS[kind][r]}`).join(" ");
   var hexName = (s, id) => String.fromCharCode(65 + s.board.hexes.findIndex((h) => h.id === id));
   var hexById = (s, id) => s.board.hexes.find((h) => h.id === id);
+  var gainLabel = (gain) => gain ? RESOURCES.filter((r) => (gain[r] ?? 0) > 0).map((r) => `+${ICON[r]}${gain[r]}`).join(" ") : "";
   function vertexLabel(s, id, withResources = false) {
     const vertex = s.board.vertices[id];
     if (!vertex) return id;
@@ -244,7 +392,7 @@
       Object.entries(s.buildings).map(([vertex, b]) => ({ vertex, color: color(s, b.owner), level: b.level })),
       Object.entries(s.roads).map(([edge, owner]) => ({ edge, color: color(s, owner) })),
       s.board.ports.map((p) => ({ edge: p.edge, rate: p.rate, resource: p.resource })),
-      opts
+      { robber: s.robber, ...opts }
     );
   }
   function phone(s, pid, connected) {
@@ -265,6 +413,10 @@
     }
     nodes.push(text(`\u0421\u0447\u0451\u0442: ${points(s, pid)} / 10 \u041F\u041E`, { weight: "bold" }));
     nodes.push(row(RESOURCES.map((r) => text(`${ICON[r]} ${s.stock[pid]?.[r] ?? 0}`, { weight: "bold" })), { gap: 10, align: "center" }));
+    if (s.dice) {
+      const g = gainLabel(s.lastGain?.[pid]);
+      nodes.push(text(g ? `\u0414\u043E\u0431\u044B\u0447\u0430 \u0437\u0430 \u0431\u0440\u043E\u0441\u043E\u043A: ${g}` : "\u0414\u043E\u0431\u044B\u0447\u0430 \u0437\u0430 \u0431\u0440\u043E\u0441\u043E\u043A: \u043D\u0435\u0442", { weight: g ? "bold" : "normal", color: g ? "#51E0C2" : "#AAB6C8" }));
+    }
     if (s.notices[pid]) nodes.push(text(s.notices[pid], { color: "#FFD18B" }));
     if (s.winner) {
       nodes.push(text(`\u{1F3C6} \u041F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u044C: ${playerName(s, s.winner)}!`, { size: "l", weight: "bold" }));
@@ -275,28 +427,58 @@
       return column(nodes, { gap: 8 });
     }
     if (!mine) {
-      const phaseHint = s.phase === "roll" ? "\u0431\u0440\u043E\u0441\u0430\u0435\u0442 \u043A\u0443\u0431\u0438\u043A\u0438..." : s.phase === "harvest" ? "\u0432\u044B\u0431\u0438\u0440\u0430\u0435\u0442 \u0440\u0435\u0441\u0443\u0440\u0441 \u0437\u0430 \u0441\u0435\u043C\u0451\u0440\u043A\u0443..." : "\u0441\u0442\u0440\u043E\u0438\u0442 \u0438 \u0442\u043E\u0440\u0433\u0443\u0435\u0442...";
+      const phaseHint = s.phase === "roll" ? "\u0431\u0440\u043E\u0441\u0430\u0435\u0442 \u043A\u0443\u0431\u0438\u043A\u0438..." : s.phase === "robber" ? "\u043F\u0435\u0440\u0435\u0441\u0442\u0430\u0432\u043B\u044F\u0435\u0442 \u0440\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u043E\u0432..." : "\u0441\u0442\u0440\u043E\u0438\u0442 \u0438 \u0442\u043E\u0440\u0433\u0443\u0435\u0442...";
       nodes.push(divider(), text(`\u0421\u0435\u0439\u0447\u0430\u0441 \u0445\u043E\u0434\u0438\u0442: ${mark(s, current)} ${playerName(s, current)}`, { weight: "bold" }), text(phaseHint), text(diceLabel(s)));
       return column(nodes, { gap: 8 });
     }
     nodes.push(divider(), text("\u0412\u0430\u0448 \u0445\u043E\u0434", { size: "l", weight: "bold" }), text(diceLabel(s)));
     if (s.phase === "roll") nodes.push(button("\u{1F3B2} \u0411\u0440\u043E\u0441\u0438\u0442\u044C \u0434\u0432\u0430 \u043A\u0443\u0431\u0438\u043A\u0430", "roll"));
-    if (s.phase === "harvest") {
-      nodes.push(text("\u0412\u044B\u043F\u0430\u043B\u0430 \u0441\u0435\u043C\u0451\u0440\u043A\u0430! \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 1 \u043B\u044E\u0431\u043E\u0439 \u0440\u0435\u0441\u0443\u0440\u0441:", { weight: "bold" }));
-      nodes.push(...RESOURCES.map((r) => button(LABEL[r], "harvest", { payload: r })));
+    if (s.phase === "robber") {
+      nodes.push(text("\u0421\u0435\u043C\u0451\u0440\u043A\u0430! \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0443\u0447\u0430\u0441\u0442\u043E\u043A \u043D\u0430 \u043A\u0430\u0440\u0442\u0435 \u0434\u043B\u044F \u0440\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u043E\u0432:", { weight: "bold", color: "#FF7B83" }));
+      nodes.push(zoomView(
+        islandBoard(s, {
+          width: 360,
+          height: 320,
+          targets: s.board.hexes.filter((h) => h.id !== s.robber).map((h) => ({ kind: "hex", id: h.id, action: "robber", payload: h.id }))
+        }),
+        { height: 340, minScale: 0.7, maxScale: 2.5, key: "settlers-robber" }
+      ));
     }
     if (s.phase === "build") {
-      if (!s.menu) {
-        nodes.push(...BUILDS.map((kind) => button(`${BUILD_LABEL[kind]} \xB7 ${costLabel(kind)}`, "menu", {
-          payload: kind,
-          disabled: !canAfford(s, pid, kind) || legalTargets(s, pid, kind).length === 0
-        })));
+      if (s.pendingCard === "plenty") {
+        nodes.push(text(`\u{1F33E} \u0423\u0440\u043E\u0436\u0430\u0439: \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0440\u0435\u0441\u0443\u0440\u0441 (\u043E\u0441\u0442\u0430\u043B\u043E\u0441\u044C ${s.plentyLeft}):`, { weight: "bold", color: "#51E0C2" }));
+        nodes.push(...RESOURCES.map((r) => button(LABEL[r], "dev-pick", { payload: r })));
+      } else if (s.pendingCard === "monopoly") {
+        nodes.push(text("\u{1F4B0} \u041C\u043E\u043D\u043E\u043F\u043E\u043B\u0438\u044F: \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0440\u0435\u0441\u0443\u0440\u0441, \u0447\u0442\u043E\u0431\u044B \u0437\u0430\u0431\u0440\u0430\u0442\u044C \u0435\u0433\u043E \u0443 \u0432\u0441\u0435\u0445:", { weight: "bold", color: "#51E0C2" }));
+        nodes.push(...RESOURCES.map((r) => button(LABEL[r], "dev-pick", { payload: r })));
+      } else if (!s.menu) {
+        nodes.push(...BUILDS.map((kind) => button(
+          kind === "road" && s.freeRoads > 0 ? `\u{1F6E3} \u0411\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u0430\u044F \u0434\u043E\u0440\u043E\u0433\u0430 (${s.freeRoads})` : `${BUILD_LABEL[kind]} \xB7 ${costLabel(kind)}`,
+          "menu",
+          { payload: kind, disabled: !canAfford(s, pid, kind) || legalTargets(s, pid, kind).length === 0 }
+        )));
+        if (canAfford(s, pid, "settlement") && legalTargets(s, pid, "settlement").length === 0) {
+          nodes.push(text("\u0414\u043B\u044F \u043D\u043E\u0432\u043E\u0433\u043E \u043F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u044F \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u043F\u0440\u043E\u0434\u043B\u0438\u0442\u0435 \u0434\u043E\u0440\u043E\u0433\u0443 (\u043D\u0443\u0436\u043D\u0430 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u0430\u044F \u0432\u0435\u0440\u0448\u0438\u043D\u0430 \u0432 2 \u0448\u0430\u0433\u0430\u0445 \u043E\u0442 \u043F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u0439).", { size: "s", color: "#FFD18B" }));
+        }
+        nodes.push(button(`\u{1F381} \u0421\u044E\u0440\u043F\u0440\u0438\u0437 \xB7 \u{1F33E}1 \u{1F411}1 \u26F01 (${s.devDeck.length})`, "buy-dev", { disabled: !canBuyDev(s, pid) }));
+        const hand = s.devCards[pid] ?? [];
+        if (hand.length > 0) {
+          nodes.push(button(`\u{1F0CF} \u0421\u044B\u0433\u0440\u0430\u0442\u044C \u043A\u0430\u0440\u0442\u0443 (${hand.length})`, "menu", { payload: "dev" }));
+        }
         nodes.push(button("\u041E\u0431\u043C\u0435\u043D (\u043F\u043E\u0440\u0442 / 4\u21921)", "menu", { payload: "trade", disabled: !RESOURCES.some((r) => s.stock[pid][r] >= tradeRate(s, pid, r)) }));
+      } else if (s.menu === "dev") {
+        const hand = s.devCards[pid] ?? [];
+        nodes.push(row([
+          button("\u2190 \u041D\u0430\u0437\u0430\u0434", "menu-close", { variant: "ghost" }),
+          text("\u041A\u0430\u0440\u0442\u044B \u0441\u044E\u0440\u043F\u0440\u0438\u0437\u0430", { weight: "bold" })
+        ], { gap: 8, align: "center" }));
+        if (hand.length === 0) nodes.push(text("\u041D\u0430 \u0440\u0443\u043A\u0435 \u043D\u0435\u0442 \u043A\u0430\u0440\u0442."));
+        nodes.push(...hand.map((card, idx) => button(DEV_LABEL[card], "play-dev", { payload: idx })));
       } else if (s.menu !== "trade") {
         const kind = s.menu, targets = legalTargets(s, pid, kind);
         nodes.push(row([
           button("\u2190 \u041D\u0430\u0437\u0430\u0434", "menu-close", { variant: "ghost" }),
-          text(`${BUILD_LABEL[kind]} \xB7 ${costLabel(kind)}`, { weight: "bold" })
+          text(kind === "road" && s.freeRoads > 0 ? `\u{1F6E3} \u0411\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u0430\u044F \u0434\u043E\u0440\u043E\u0433\u0430 (\u043E\u0441\u0442\u0430\u043B\u043E\u0441\u044C: ${s.freeRoads})` : `${BUILD_LABEL[kind]} \xB7 ${costLabel(kind)}`, { weight: "bold" })
         ], { gap: 8, align: "center" }));
         if (targets.length === 0) {
           nodes.push(text("\u041D\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u0445 \u043C\u0435\u0441\u0442."));
@@ -340,7 +522,7 @@
     maxPlayers: 4,
     assets: { atlas: terrain_atlas_default, seaFrame: sea_frame_default },
     setup() {
-      return { board: createBoard(), order: [], names: {}, stock: {}, buildings: {}, roads: {}, turn: 0, phase: "lobby", dice: null, winner: null, message: "\u0421\u043E\u0431\u0435\u0440\u0438\u0442\u0435 3\u20134 \u0438\u0433\u0440\u043E\u043A\u043E\u0432 \u0438 \u043D\u0430\u0447\u043D\u0438\u0442\u0435 \u0437\u0430\u0441\u0435\u043B\u0435\u043D\u0438\u0435.", notices: {}, menu: null, page: 0, tradeFrom: null };
+      return { board: createBoard(), order: [], names: {}, stock: {}, buildings: {}, roads: {}, turn: 0, phase: "lobby", dice: null, winner: null, message: "\u0421\u043E\u0431\u0435\u0440\u0438\u0442\u0435 3\u20134 \u0438\u0433\u0440\u043E\u043A\u043E\u0432 \u0438 \u043D\u0430\u0447\u043D\u0438\u0442\u0435 \u0437\u0430\u0441\u0435\u043B\u0435\u043D\u0438\u0435.", notices: {}, lastGain: {}, menu: null, page: 0, tradeFrom: null, devDeck: [], devCards: {}, vpCards: {}, freeRoads: 0, pendingCard: null, plentyLeft: 0, robber: "0,0" };
     },
     onJoin(ctx, player) {
       const s = ctx.state;
@@ -352,6 +534,8 @@
         s.order.push(player.id);
         s.names[player.id] = player.name;
         s.stock[player.id] = emptyStock();
+        s.devCards[player.id] = [];
+        s.vpCards[player.id] = 0;
         return;
       }
       const absent = s.order.find((id) => !ctx.playerIds.includes(id));
@@ -359,6 +543,8 @@
         s.order[s.order.indexOf(absent)] = player.id;
         s.names[player.id] = player.name;
         s.stock[player.id] = s.stock[absent];
+        s.devCards[player.id] = s.devCards[absent] ?? [];
+        s.vpCards[player.id] = s.vpCards[absent] ?? 0;
         for (const building of Object.values(s.buildings)) if (building.owner === absent) building.owner = player.id;
         for (const id of Object.keys(s.roads)) if (s.roads[id] === absent) s.roads[id] = player.id;
         s.notices[player.id] = "\u0412\u044B \u0437\u0430\u043D\u044F\u043B\u0438 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E\u0435 \u043C\u0435\u0441\u0442\u043E \u0438 \u0443\u043D\u0430\u0441\u043B\u0435\u0434\u043E\u0432\u0430\u043B\u0438 \u043F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u044F \u0438 \u0440\u0435\u0441\u0443\u0440\u0441\u044B.";
@@ -373,9 +559,14 @@
         } while (!ctx.playerIds.includes(active(s)));
         s.phase = "roll";
         s.dice = null;
+        s.lastGain = {};
+        s.notices = {};
         s.menu = null;
         s.page = 0;
         s.tradeFrom = null;
+        s.freeRoads = 0;
+        s.pendingCard = null;
+        s.plentyLeft = 0;
         s.message = `\u0418\u0433\u0440\u043E\u043A \u0432\u044B\u0448\u0435\u043B. \u0425\u043E\u0434: ${playerName(s, active(s))}.`;
       }
     },
@@ -383,7 +574,7 @@
       const s = ctx.state, pid = action.playerId;
       if (!ctx.playerIds.includes(pid) || s.winner) return;
       if (action.type === "start") {
-        if (s.phase === "lobby" && s.order.length >= 3 && pid === s.order[0]) startIsland(s);
+        if (s.phase === "lobby" && s.order.length >= 3 && pid === s.order[0]) startIsland(s, ctx.rng);
         return;
       }
       if (s.phase === "lobby" || active(s) !== pid || s.order.filter((id) => ctx.playerIds.includes(id)).length < 3) return;
@@ -391,28 +582,89 @@
       if (action.type === "roll" && s.phase === "roll") {
         s.dice = [Math.floor(ctx.rng() * 6) + 1, Math.floor(ctx.rng() * 6) + 1];
         const total = s.dice[0] + s.dice[1];
-        produce(s, total);
-        s.phase = total === 7 ? "harvest" : "build";
-        s.message = `${playerName(s, pid)}: ${diceLabel(s)}`;
-        s.notices[pid] = "";
+        if (total === 7) {
+          s.lastGain = {};
+          const dropped = discardOverSeven(s, ctx.rng);
+          s.phase = "robber";
+          const droppedList = Object.entries(dropped).map(([id, n]) => `${playerName(s, id)} \u2212${n}`).join(", ");
+          s.message = droppedList ? `${playerName(s, pid)}: \u{1F3B2} 7! \u0421\u0431\u0440\u043E\u0441 (>7): ${droppedList}. \u041F\u0435\u0440\u0435\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u0440\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u043E\u0432.` : `${playerName(s, pid)}: \u{1F3B2} 7! \u041F\u0435\u0440\u0435\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u0440\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u043E\u0432.`;
+          for (const id of s.order) s.notices[id] = dropped[id] ? `\u0421\u0435\u043C\u0451\u0440\u043A\u0430: \u0441\u0431\u0440\u043E\u0448\u0435\u043D\u043E ${dropped[id]} \u043A\u0430\u0440\u0442 (\u0431\u044B\u043B\u043E > 7).` : "";
+        } else {
+          s.lastGain = produce(s, total);
+          s.phase = "build";
+          s.message = `${playerName(s, pid)}: ${diceLabel(s)}`;
+          for (const id of s.order) s.notices[id] = "";
+        }
         return;
       }
-      if (action.type === "harvest" && s.phase === "harvest" && RESOURCES.includes(payload)) {
-        const res = payload;
-        s.stock[pid][res]++;
+      if (action.type === "robber" && s.phase === "robber" && typeof payload === "string" && payload !== s.robber) {
+        const targetHex = s.board.hexes.find((h) => h.id === payload);
+        if (!targetHex) return;
+        const stolen = moveRobber(s, pid, payload, ctx.rng);
         s.phase = "build";
-        s.message = `${playerName(s, pid)} \u0432\u0437\u044F\u043B ${LABEL[res]} (\u0441\u0435\u043C\u0451\u0440\u043A\u0430)`;
-        s.notices[pid] = `\u041F\u043E\u043B\u0443\u0447\u0435\u043D \u0440\u0435\u0441\u0443\u0440\u0441: ${LABEL[res]}`;
+        const hName = hexName(s, payload);
+        if (stolen) {
+          s.message = `${playerName(s, pid)}: \u0440\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u0438 \u043D\u0430 ${hName}, \u0443\u043A\u0440\u0430\u0434\u0435\u043D \u0440\u0435\u0441\u0443\u0440\u0441 \u0443 ${playerName(s, stolen.stolenFrom)}`;
+          s.notices[pid] = `\u0420\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u0438 \u043D\u0430 ${hName}: \u0432\u044B \u0437\u0430\u0431\u0440\u0430\u043B\u0438 ${LABEL[stolen.resource]} \u0443 ${playerName(s, stolen.stolenFrom)}`;
+          s.notices[stolen.stolenFrom] = `\u0420\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u0438 \u043D\u0430 ${hName}: ${playerName(s, pid)} \u0437\u0430\u0431\u0440\u0430\u043B ${LABEL[stolen.resource]}`;
+        } else {
+          s.message = `${playerName(s, pid)}: \u0440\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u0438 \u043D\u0430 ${hName}`;
+          s.notices[pid] = `\u0420\u0430\u0437\u0431\u043E\u0439\u043D\u0438\u043A\u0438 \u043F\u0435\u0440\u0435\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u044B \u043D\u0430 \u0443\u0447\u0430\u0441\u0442\u043E\u043A ${hName}.`;
+        }
         return;
       }
       if (s.phase !== "build") return;
+      if (action.type === "dev-pick" && s.pendingCard && RESOURCES.includes(payload)) {
+        const res = payload;
+        if (s.pendingCard === "plenty") {
+          s.stock[pid][res]++;
+          s.plentyLeft--;
+          if (s.plentyLeft <= 0) {
+            s.pendingCard = null;
+            s.notices[pid] = "\u0423\u0440\u043E\u0436\u0430\u0439 \u043F\u043E\u043B\u0443\u0447\u0435\u043D!";
+          }
+        } else if (s.pendingCard === "monopoly") {
+          let totalTaken = 0;
+          for (const other of s.order) {
+            if (other === pid) continue;
+            const n = s.stock[other]?.[res] ?? 0;
+            if (n > 0) {
+              s.stock[other][res] = 0;
+              s.stock[pid][res] += n;
+              totalTaken += n;
+            }
+          }
+          s.pendingCard = null;
+          s.message = `${playerName(s, pid)} \u0441\u044B\u0433\u0440\u0430\u043B \u041C\u043E\u043D\u043E\u043F\u043E\u043B\u0438\u044E (${LABEL[res]}: +${totalTaken})`;
+          s.notices[pid] = `\u041C\u043E\u043D\u043E\u043F\u043E\u043B\u0438\u044F: \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043E ${totalTaken} ${LABEL[res]}`;
+        }
+        return;
+      }
+      if (s.pendingCard) return;
+      if (action.type === "buy-dev") {
+        const card = buyDevCard(s, pid);
+        if (!card) {
+          s.notices[pid] = "\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0440\u0435\u0441\u0443\u0440\u0441\u043E\u0432 (\u{1F33E}1 \u{1F411}1 \u26F01) \u0438\u043B\u0438 \u043A\u043E\u043B\u043E\u0434\u0430 \u043F\u0443\u0441\u0442\u0430.";
+          return;
+        }
+        s.message = `${playerName(s, pid)} \u043A\u0443\u043F\u0438\u043B \u043A\u0430\u0440\u0442\u0443 \u0441\u044E\u0440\u043F\u0440\u0438\u0437\u0430`;
+        s.notices[pid] = `\u{1F381} \u0421\u044E\u0440\u043F\u0440\u0438\u0437: ${DEV_LABEL[card]}`;
+        return;
+      }
+      if (action.type === "play-dev" && typeof payload === "number" && Number.isInteger(payload)) {
+        const card = playDevCard(s, pid, payload);
+        if (!card) return;
+        s.message = `${playerName(s, pid)} \u0441\u044B\u0433\u0440\u0430\u043B \u043A\u0430\u0440\u0442\u0443: ${DEV_LABEL[card]}`;
+        s.notices[pid] = `\u0421\u044B\u0433\u0440\u0430\u043D\u043E: ${DEV_LABEL[card]}`;
+        return;
+      }
       if (action.type === "menu-close") {
         s.menu = null;
         s.page = 0;
         s.tradeFrom = null;
         return;
       }
-      if (action.type === "menu" && (BUILDS.includes(payload) || payload === "trade")) {
+      if (action.type === "menu" && (BUILDS.includes(payload) || payload === "trade" || payload === "dev")) {
         s.menu = payload;
         s.page = 0;
         s.tradeFrom = null;
@@ -433,7 +685,7 @@
         s.stock[pid][payload]++;
         s.notices[pid] = `\u041E\u0431\u043C\u0435\u043D: ${rate} ${LABEL[s.tradeFrom]} \u2192 1 ${LABEL[payload]}`;
         s.tradeFrom = null;
-        if (!RESOURCES.some((r) => s.stock[pid][r] >= tradeRate(s, pid, r))) s.menu = null;
+        s.menu = null;
         return;
       }
       if (action.type === "build" && payload && typeof payload === "object") {
@@ -457,21 +709,36 @@
         } while (!ctx.playerIds.includes(active(s)));
         s.phase = "roll";
         s.dice = null;
+        s.lastGain = {};
+        s.notices = {};
         s.menu = null;
         s.page = 0;
         s.tradeFrom = null;
+        s.freeRoads = 0;
+        s.pendingCard = null;
+        s.plentyLeft = 0;
         s.message = `\u0425\u043E\u0434: ${playerName(s, active(s))}. \u0411\u0440\u043E\u0441\u044C\u0442\u0435 \u043A\u0443\u0431\u0438\u043A\u0438.`;
       }
     },
     render(ctx) {
       const s = ctx.state, current = active(s), players = {}, connected = new Set(ctx.playerIds);
       const board = islandBoard(s);
-      const scores = s.order.map((pid) => column([
-        text(`${mark(s, pid)} ${playerName(s, pid)}${pid === current ? " \u25C0" : ""}`, { weight: "bold", color: color(s, pid) }),
-        text(`${points(s, pid)} / 10 \u043E\u0447\u043A\u043E\u0432`, { size: "l" }),
-        text(Object.entries(s.buildings).filter(([, b]) => b.owner === pid).map(([v, b]) => `${b.level === 2 ? "\u25A3" : "\u2302"} ${vertexLabel(s, v)}`).join(" \xB7 ") || "\u041E\u0436\u0438\u0434\u0430\u043D\u0438\u0435", { size: "s" }),
-        text(`\u0414\u043E\u0440\u043E\u0433\u0438: ${Object.entries(s.roads).filter(([, owner]) => owner === pid).map(([e]) => edgeLabel(s, e)).join(", ") || "\u2014"}`, { size: "s", color: "#B3C8CB" })
-      ], { gap: 2 }));
+      const scores = s.order.map((pid) => {
+        const gained = s.dice ? gainLabel(s.lastGain?.[pid]) : "";
+        let settlements = 0, cities = 0;
+        for (const b of Object.values(s.buildings)) {
+          if (b.owner !== pid) continue;
+          if (b.level >= 2) cities++;
+          else settlements++;
+        }
+        return column([
+          text(`${mark(s, pid)} ${playerName(s, pid)}${pid === current ? " \u25C0" : ""}`, { weight: "bold", color: color(s, pid) }),
+          text(`${points(s, pid)} / 10 \u043E\u0447\u043A\u043E\u0432`, { size: "l" }),
+          ...s.dice ? [text(gained ? `\u0414\u043E\u0431\u044B\u0447\u0430: ${gained}` : "\u0414\u043E\u0431\u044B\u0447\u0430: \u2014", { size: "s", weight: gained ? "bold" : "normal", color: gained ? "#51E0C2" : "#AAB6C8" })] : [],
+          text(`\u2302 \u0414\u0435\u0440\u0435\u0432\u043D\u0438: ${settlements} \xB7 \u25A3 \u0413\u043E\u0440\u043E\u0434\u0430: ${cities}`, { size: "s" }),
+          text(`\u{1F6E4} \u041C\u0430\u043A\u0441. \u0434\u043E\u0440\u043E\u0433\u0430: ${longestRoad(s, pid)}`, { size: "s", color: "#B3C8CB" })
+        ], { gap: 2 });
+      });
       for (const player of ctx.players) players[player.id] = phone(s, player.id, connected);
       return {
         lobby: s.phase === "lobby",
@@ -479,7 +746,7 @@
           text("\u041E\u0421\u0422\u0420\u041E\u0412 \u041F\u041E\u0421\u0415\u041B\u0415\u041D\u0426\u0415\u0412", { size: "xl", weight: "bold" }),
           text(s.winner ? `\u{1F3C6} ${playerName(s, s.winner)} \u043F\u043E\u0431\u0435\u0436\u0434\u0430\u0435\u0442 \u0441 ${points(s, s.winner)} \u043E\u0447\u043A\u0430\u043C\u0438!` : s.message, { size: "l", color: "#FFD18B" }),
           row([board, column(scores, { gap: 12 })], { gap: 20, align: "start" }),
-          text("\u0411\u0443\u043A\u0432\u0430 \u2014 \u0443\u0447\u0430\u0441\u0442\u043E\u043A \xB7 \u0436\u0435\u0442\u043E\u043D \u2014 \u0431\u0440\u043E\u0441\u043E\u043A \u043A\u0443\u0431\u0438\u043A\u043E\u0432 \u0434\u043B\u044F \u0434\u043E\u0431\u044B\u0447\u0438 \xB7 \u0434\u043E\u043C\u0438\u043A \u043D\u0430 \u0443\u0433\u043B\u0443 \u2014 \u043F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u0435 (1 \u041F\u041E) \xB7 \u0431\u0430\u0448\u043D\u044F \u2014 \u0433\u043E\u0440\u043E\u0434 (2 \u041F\u041E). \u041D\u0430 7 \u2014 \u0432\u044B\u0431\u043E\u0440 1 \u0440\u0435\u0441\u0443\u0440\u0441\u0430.", { size: "s", color: "#B3C8CB" })
+          text(`\u0411\u0443\u043A\u0432\u0430 \u2014 \u0443\u0447\u0430\u0441\u0442\u043E\u043A \xB7 \u0436\u0435\u0442\u043E\u043D \u2014 \u0434\u043E\u0431\u044B\u0447\u0430 \xB7 \u{1F381} \u0421\u044E\u0440\u043F\u0440\u0438\u0437 \u0432 \u043A\u043E\u043B\u043E\u0434\u0435: ${s.devDeck.length} \xB7 \u0434\u043E\u043C\u0438\u043A \u2014 \u043F\u043E\u0441\u0435\u043B\u0435\u043D\u0438\u0435 (1 \u041F\u041E) \xB7 \u0431\u0430\u0448\u043D\u044F \u2014 \u0433\u043E\u0440\u043E\u0434 (2 \u041F\u041E).`, { size: "s", color: "#B3C8CB" })
         ], { gap: 6 }),
         players
       };

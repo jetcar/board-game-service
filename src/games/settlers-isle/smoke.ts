@@ -4,7 +4,7 @@ import { runInThisContext } from "node:vm";
 import { resolve } from "node:path";
 import type { GameRuntime } from "../../sdk/runtime.js";
 import type { SceneNode } from "../../sdk/types.js";
-import { RESOURCES, emptyStock, legalTargets, points } from "./rules.js";
+import { RESOURCES, discardOverSeven, emptyStock, legalTargets, longestRoad, moveRobber, points, produce } from "./rules.js";
 import type { State } from "./rules.js";
 
 runInThisContext(readFileSync(resolve("android/app/src/main/assets/games/settlers-isle/bundle.js"), "utf8"));
@@ -54,6 +54,14 @@ const resource = producer.terrain as typeof RESOURCES[number];
 assert.equal(production.s.stock[production.ids[0]][resource], 1, "settlement produces one resource");
 assert.equal(production.s.stock[production.ids[1]][resource], 2, "city produces two resources even off turn");
 assert.equal(Object.values(production.s.stock[production.ids[2]]).reduce((a, b) => a + b, 0), 0, "no building means no production");
+const prodSnap = production.runtime.snapshot();
+assert.ok(JSON.stringify(prodSnap.players?.[production.ids[0]]).includes("Добыча за бросок: +"), "active phone shows gained resources");
+assert.ok(JSON.stringify(prodSnap.players?.[production.ids[1]]).includes("Добыча за бросок: +"), "other phone shows its gained resources");
+assert.ok(JSON.stringify(prodSnap.players?.[production.ids[2]]).includes("Добыча за бросок: нет"), "player with no gain sees none");
+assert.ok(JSON.stringify(prodSnap.public).includes("Добыча: +"), "TV shows roll gains for players");
+assert.ok(JSON.stringify(prodSnap.public).includes("Макс. дорога:"), "TV shows max continuous road length");
+assert.ok(!JSON.stringify(prodSnap.public).includes("Дороги:"), "TV does not list raw road coordinates");
+assert.equal(longestRoad(production.s, production.ids[0]), 1, "starting separated roads have max length 1");
 const afterRoll = JSON.stringify(production.s.stock);
 dispatch(production.runtime, production.ids[0], "roll");
 assert.equal(JSON.stringify(production.s.stock), afterRoll, "cannot roll twice in a turn");
@@ -145,7 +153,7 @@ s.buildings[port2.vertices[0]] = { owner: portOwner, level: 1 };
 s.stock[one].wood = 0;
 dispatch(runtime, one, "end");
 dispatch(runtime, portOwner, "roll");
-if (s.phase === "harvest") dispatch(runtime, portOwner, "harvest", "wool");
+if (s.phase === "robber") dispatch(runtime, portOwner, "robber", s.board.hexes.find(h => h.id !== s.robber)!.id);
 s.stock[portOwner][portRes] = 2;
 const beforePortTrade = s.stock[portOwner].ore;
 dispatch(runtime, portOwner, "trade-from", portRes);
@@ -154,10 +162,10 @@ assert.equal(s.stock[portOwner][portRes], 0, "2:1 port trades 2 matching resourc
 assert.equal(s.stock[portOwner].ore, beforePortTrade + 1);
 dispatch(runtime, portOwner, "end");
 dispatch(runtime, ids[2], "roll");
-if (s.phase === "harvest") dispatch(runtime, ids[2], "harvest", "wood");
+if (s.phase === "robber") dispatch(runtime, ids[2], "robber", s.board.hexes.find(h => h.id !== s.robber)!.id);
 dispatch(runtime, ids[2], "end");
 dispatch(runtime, one, "roll");
-if (s.phase === "harvest") dispatch(runtime, one, "harvest", "wood");
+if (s.phase === "robber") dispatch(runtime, one, "robber", s.board.hexes.find(h => h.id !== s.robber)!.id);
 dispatch(runtime, one, "menu", "road");
 assert.equal(s.menu, "road");
 const phoneBoards = descendants(runtime.snapshot().players![one]!).filter((n): n is Extract<SceneNode, { kind: "settlers-board" }> => n.kind === "settlers-board");
@@ -194,5 +202,79 @@ assert.equal(departure.s.order[departure.s.turn % departure.s.order.length], dep
 const replacement = departure.runtime.addPlayer("Новый участник");
 assert.equal(points(departure.s, replacement), 2, "replacement inherits the departed seat");
 assert.ok(!Object.values(departure.s.buildings).some(b => b.owner === departure.ids[0]));
+
+// Surprise cards: deck size, purchase cost, privacy, and all 4 effects.
+const dev = make();
+assert.equal(dev.s.devDeck.length, 14);
+dispatch(dev.runtime, dev.ids[0], "roll");
+if (dev.s.phase === "robber") dispatch(dev.runtime, dev.ids[0], "robber", dev.s.board.hexes.find(h => h.id !== dev.s.robber)!.id);
+dev.s.stock[dev.ids[0]] = emptyStock();
+dispatch(dev.runtime, dev.ids[0], "buy-dev");
+assert.equal(dev.s.devDeck.length, 14, "cannot buy surprise card without grain+wool+ore");
+
+dev.s.devDeck = ["vp", "roads", "plenty", "monopoly"];
+wealthy(dev.s, dev.ids[0]);
+// 1. Monopoly
+dispatch(dev.runtime, dev.ids[0], "buy-dev");
+assert.equal(dev.s.devCards[dev.ids[0]].length, 1);
+assert.ok(!JSON.stringify(dev.runtime.snapshot().public).includes("Монополия"));
+assert.ok(!JSON.stringify(dev.runtime.snapshot().players?.[dev.ids[1]]).includes("Монополия"));
+dev.s.stock[dev.ids[1]].wood = 3;
+dev.s.stock[dev.ids[2]].wood = 2;
+const beforeMono = dev.s.stock[dev.ids[0]].wood;
+dispatch(dev.runtime, dev.ids[0], "play-dev", 0);
+dispatch(dev.runtime, dev.ids[0], "dev-pick", "wood");
+assert.equal(dev.s.stock[dev.ids[0]].wood, beforeMono + 5);
+assert.equal(dev.s.stock[dev.ids[1]].wood, 0);
+assert.equal(dev.s.stock[dev.ids[2]].wood, 0);
+
+// 2. Plenty (+2 resources)
+dispatch(dev.runtime, dev.ids[0], "buy-dev");
+const beforePlenty = dev.s.stock[dev.ids[0]].ore;
+dispatch(dev.runtime, dev.ids[0], "play-dev", 0);
+dispatch(dev.runtime, dev.ids[0], "dev-pick", "ore");
+dispatch(dev.runtime, dev.ids[0], "dev-pick", "ore");
+assert.equal(dev.s.stock[dev.ids[0]].ore, beforePlenty + 2);
+
+// 3. Free roads (2 roads without spending resources)
+dispatch(dev.runtime, dev.ids[0], "buy-dev");
+dev.s.stock[dev.ids[0]] = emptyStock();
+dispatch(dev.runtime, dev.ids[0], "play-dev", 0);
+assert.equal(dev.s.freeRoads, 2);
+const r1 = legalTargets(dev.s, dev.ids[0], "road")[0];
+dispatch(dev.runtime, dev.ids[0], "build", { kind: "road", id: r1 });
+const r2 = legalTargets(dev.s, dev.ids[0], "road")[0];
+dispatch(dev.runtime, dev.ids[0], "build", { kind: "road", id: r2 });
+assert.equal(dev.s.freeRoads, 0);
+assert.equal(dev.s.roads[r1], dev.ids[0]);
+assert.equal(dev.s.roads[r2], dev.ids[0]);
+
+// 4. Victory point card
+dev.s.stock[dev.ids[0]] = { wood: 0, brick: 0, grain: 1, wool: 1, ore: 1 };
+dispatch(dev.runtime, dev.ids[0], "buy-dev");
+assert.equal(points(dev.s, dev.ids[0]), 3, "vp surprise card immediately grants +1 point");
+
+// Robber: >7 discard, moving robber, stealing, and blocking production.
+const rob = make();
+assert.equal(rob.s.robber, "0,0", "robber starts in desert");
+rob.s.stock[rob.ids[0]] = { wood: 4, brick: 3, grain: 2, wool: 1, ore: 0 }; // 10 cards -> drop 5
+rob.s.stock[rob.ids[1]] = { wood: 3, brick: 2, grain: 2, wool: 0, ore: 0 }; // 7 cards -> keep all
+const dropped = discardOverSeven(rob.s, () => 0.25);
+assert.equal(dropped[rob.ids[0]], 5);
+assert.equal(RESOURCES.reduce((n, r) => n + rob.s.stock[rob.ids[0]][r], 0), 5);
+assert.equal(dropped[rob.ids[1]], undefined);
+assert.equal(RESOURCES.reduce((n, r) => n + rob.s.stock[rob.ids[1]][r], 0), 7);
+
+const blockedHex = rob.s.board.hexes.find(h => h.number === 6)!;
+rob.s.buildings = { [blockedHex.vertices[0]]: { owner: rob.ids[1], level: 1 } };
+rob.s.stock[rob.ids[1]] = { wood: 0, brick: 0, grain: 0, wool: 0, ore: 2 };
+rob.s.stock[rob.ids[0]] = emptyStock();
+const stolen = moveRobber(rob.s, rob.ids[0], blockedHex.id, () => 0.5);
+assert.equal(rob.s.robber, blockedHex.id);
+assert.deepEqual(stolen, { stolenFrom: rob.ids[1], resource: "ore" });
+assert.equal(rob.s.stock[rob.ids[0]].ore, 1);
+assert.equal(rob.s.stock[rob.ids[1]].ore, 1);
+const blockedGain = produce(rob.s, 6);
+assert.equal(blockedGain[rob.ids[1]], undefined, "robber blocks production on its hex");
 
 console.log("settlers-isle smoke: topology, setup, production, legality, costs, privacy, trade, turns and 10-point victory: ok");

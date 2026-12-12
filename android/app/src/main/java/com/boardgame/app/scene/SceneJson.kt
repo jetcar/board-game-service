@@ -91,6 +91,7 @@ object SceneJson {
                     )
                 }
             } ?: emptyList(),
+            robber = o.optString("robber").takeIf { it.isNotEmpty() && it != "null" },
             targets = o.optJSONArray("targets")?.let { arr ->
                 (0 until arr.length()).map { i ->
                     val t = arr.getJSONObject(i)

@@ -97,6 +97,7 @@ sealed class SceneNode {
         val buildings: List<SettlersBuilding>,
         val roads: List<SettlersRoad>,
         val ports: List<SettlersPort> = emptyList(),
+        val robber: String? = null,
         val targets: List<SettlersTarget> = emptyList(),
         val width: Float = 640f,
         val height: Float = 570f,

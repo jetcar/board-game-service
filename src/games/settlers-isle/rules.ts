@@ -8,16 +8,20 @@ export type Edge = { id: string; ends: [string, string] };
 export type Port = { id: string; edge: string; vertices: [string, string]; rate: 2 | 3; resource: Resource | null };
 export type Board = { hexes: Hex[]; vertices: Record<string, Vertex>; edges: Record<string, Edge>; ports: Port[] };
 export type Build = "road" | "settlement" | "city";
+export type DevCard = "vp" | "roads" | "plenty" | "monopoly";
 export type State = {
   board: Board; order: string[]; names: Record<string, string>; stock: Record<string, Stock>;
   buildings: Record<string, Building>; roads: Record<string, string>; turn: number;
-  phase: "lobby" | "roll" | "harvest" | "build" | "finished";
+  phase: "lobby" | "roll" | "robber" | "build" | "finished";
   dice: [number, number] | null; winner: string | null; message: string;
-  notices: Record<string, string>; menu: Build | "trade" | null; page: number; tradeFrom: Resource | null;
+  notices: Record<string, string>; lastGain: Record<string, Partial<Stock>>; menu: Build | "trade" | "dev" | null; page: number; tradeFrom: Resource | null;
+  devDeck: DevCard[]; devCards: Record<string, DevCard[]>; vpCards: Record<string, number>;
+  freeRoads: number; pendingCard: "plenty" | "monopoly" | null; plentyLeft: number; robber: string;
 };
 export const COSTS: Record<Build, Partial<Stock>> = {
   road: { wood: 1, brick: 1 }, settlement: { wood: 1, brick: 1, grain: 1, wool: 1 }, city: { grain: 2, ore: 3 },
 };
+export const DEV_COST: Partial<Stock> = { grain: 1, wool: 1, ore: 1 };
 export const emptyStock = (): Stock => ({ wood: 0, brick: 0, grain: 0, wool: 0, ore: 0 });
 
 // Integer corner coordinates make neighboring axial hexes share exact vertices.
@@ -83,9 +87,35 @@ export function tradeRate(s: State, pid: string, resource: Resource): number {
 }
 
 export function points(s: State, pid: string): number {
-  return Object.values(s.buildings).reduce((sum, b) => sum + (b.owner === pid ? b.level : 0), 0);
+  return Object.values(s.buildings).reduce((sum, b) => sum + (b.owner === pid ? b.level : 0), 0) + (s.vpCards?.[pid] ?? 0);
+}
+export function longestRoad(s: State, pid: string): number {
+  const ownEdges = Object.keys(s.roads).filter(e => s.roads[e] === pid);
+  if (ownEdges.length === 0) return 0;
+  const used = new Set<string>();
+  const dfs = (vid: string, allowPass: boolean): number => {
+    if (!allowPass) return 0;
+    let best = 0;
+    for (const eid of s.board.vertices[vid]?.edges ?? []) {
+      if (s.roads[eid] !== pid || used.has(eid)) continue;
+      const other = s.board.edges[eid].ends.find(v => v !== vid)!;
+      const blocked = !!s.buildings[other] && s.buildings[other].owner !== pid;
+      used.add(eid);
+      best = Math.max(best, 1 + dfs(other, !blocked));
+      used.delete(eid);
+    }
+    return best;
+  };
+  let maxLen = 0;
+  for (const eid of ownEdges) {
+    for (const start of s.board.edges[eid].ends) {
+      maxLen = Math.max(maxLen, dfs(start, true));
+    }
+  }
+  return maxLen;
 }
 export function canAfford(s: State, pid: string, kind: Build): boolean {
+  if (kind === "road" && s.freeRoads > 0) return true;
   return !!s.stock[pid] && RESOURCES.every(r => s.stock[pid][r] >= (COSTS[kind][r] ?? 0));
 }
 export function clearSite(s: State, id: string): boolean {
@@ -107,23 +137,122 @@ export function legalTargets(s: State, pid: string, kind: Build): string[] {
 }
 export function construct(s: State, pid: string, kind: Build, id: string): boolean {
   if (!legalBuild(s, pid, kind, id) || !canAfford(s, pid, kind)) return false;
-  for (const resource of RESOURCES) s.stock[pid][resource] -= COSTS[kind][resource] ?? 0;
+  if (kind === "road" && s.freeRoads > 0) s.freeRoads--;
+  else for (const resource of RESOURCES) s.stock[pid][resource] -= COSTS[kind][resource] ?? 0;
   if (kind === "road") s.roads[id] = pid;
   else s.buildings[id] = { owner: pid, level: kind === "city" ? 2 : 1 };
   if (points(s, pid) >= 10) { s.winner = pid; s.phase = "finished"; }
   return true;
 }
-export function produce(s: State, roll: number): void {
+export function createDevDeck(rng: () => number): DevCard[] {
+  const deck: DevCard[] = [
+    "vp", "vp", "vp", "vp", "vp",
+    "roads", "roads", "roads",
+    "plenty", "plenty", "plenty",
+    "monopoly", "monopoly", "monopoly",
+  ];
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+export function canBuyDev(s: State, pid: string): boolean {
+  return s.devDeck.length > 0 && !!s.stock[pid] && RESOURCES.every(r => s.stock[pid][r] >= (DEV_COST[r] ?? 0));
+}
+export function buyDevCard(s: State, pid: string): DevCard | null {
+  if (!canBuyDev(s, pid)) return null;
+  for (const r of RESOURCES) s.stock[pid][r] -= DEV_COST[r] ?? 0;
+  const card = s.devDeck.pop()!;
+  if (card === "vp") {
+    s.vpCards[pid] = (s.vpCards[pid] ?? 0) + 1;
+    if (points(s, pid) >= 10) { s.winner = pid; s.phase = "finished"; }
+  } else {
+    (s.devCards[pid] ??= []).push(card);
+  }
+  return card;
+}
+export function playDevCard(s: State, pid: string, index: number): DevCard | null {
+  const hand = s.devCards[pid];
+  if (!hand || index < 0 || index >= hand.length || s.pendingCard) return null;
+  const [card] = hand.splice(index, 1);
+  if (card === "roads") {
+    s.freeRoads += 2;
+    s.menu = "road";
+  } else if (card === "plenty") {
+    s.pendingCard = "plenty";
+    s.plentyLeft = 2;
+    s.menu = null;
+  } else if (card === "monopoly") {
+    s.pendingCard = "monopoly";
+    s.menu = null;
+  }
+  return card;
+}
+export function produce(s: State, roll: number): Record<string, Partial<Stock>> {
+  const gained: Record<string, Partial<Stock>> = {};
   for (const hex of s.board.hexes) {
-    if (hex.terrain === "desert" || hex.number !== roll) continue;
+    if (hex.terrain === "desert" || hex.number !== roll || hex.id === s.robber) continue;
     for (const vid of hex.vertices) {
       const building = s.buildings[vid];
-      if (building && s.stock[building.owner]) s.stock[building.owner][hex.terrain] += building.level;
+      if (building && s.stock[building.owner]) {
+        s.stock[building.owner][hex.terrain] += building.level;
+        const entry = (gained[building.owner] ??= {});
+        entry[hex.terrain] = (entry[hex.terrain] ?? 0) + building.level;
+      }
     }
   }
+  return gained;
 }
-export function startIsland(s: State): void {
-  for (const pid of s.order) s.stock[pid] = { wood: 2, brick: 2, grain: 1, wool: 1, ore: 0 };
+export function discardOverSeven(s: State, rng: () => number): Record<string, number> {
+  const dropped: Record<string, number> = {};
+  for (const pid of s.order) {
+    const pool: Resource[] = [];
+    for (const r of RESOURCES) {
+      for (let i = 0; i < (s.stock[pid]?.[r] ?? 0); i++) pool.push(r);
+    }
+    if (pool.length <= 7) continue;
+    const count = Math.floor(pool.length / 2);
+    for (let i = 0; i < count; i++) {
+      const idx = Math.floor(rng() * pool.length);
+      const [res] = pool.splice(idx, 1);
+      s.stock[pid][res]--;
+    }
+    dropped[pid] = count;
+  }
+  return dropped;
+}
+export function moveRobber(s: State, pid: string, hexId: string, rng: () => number): { stolenFrom: string; resource: Resource } | null {
+  const hex = s.board.hexes.find(h => h.id === hexId);
+  if (!hex || hex.id === s.robber) return null;
+  s.robber = hex.id;
+  const victims = [...new Set(hex.vertices.map(v => s.buildings[v]?.owner).filter((owner): owner is string =>
+    !!owner && owner !== pid && RESOURCES.some(r => (s.stock[owner]?.[r] ?? 0) > 0),
+  ))];
+  if (victims.length === 0) return null;
+  const victim = victims[Math.floor(rng() * victims.length)];
+  const pool: Resource[] = [];
+  for (const r of RESOURCES) {
+    for (let i = 0; i < (s.stock[victim]?.[r] ?? 0); i++) pool.push(r);
+  }
+  const stolen = pool[Math.floor(rng() * pool.length)];
+  s.stock[victim][stolen]--;
+  s.stock[pid][stolen]++;
+  return { stolenFrom: victim, resource: stolen };
+}
+export function startIsland(s: State, rng: () => number = () => 0.5): void {
+  s.robber = s.board.hexes.find(h => h.terrain === "desert")?.id ?? s.board.hexes[0].id;
+  s.devDeck = createDevDeck(rng);
+  s.devCards = {};
+  s.vpCards = {};
+  s.freeRoads = 0;
+  s.pendingCard = null;
+  s.plentyLeft = 0;
+  for (const pid of s.order) {
+    s.stock[pid] = { wood: 2, brick: 2, grain: 1, wool: 1, ore: 0 };
+    s.devCards[pid] = [];
+    s.vpCards[pid] = 0;
+  }
   // Two separated arcs per player keep every starting network away from its partner.
   for (let round = 0; round < 2; round++) for (let seat = 0; seat < s.order.length; seat++) {
     const pid = s.order[seat], angle = (seat / s.order.length + round / (2 * s.order.length)) * 2 * Math.PI;

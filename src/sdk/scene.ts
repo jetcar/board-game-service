@@ -41,6 +41,7 @@ export function settlersBoard(
   roads: Extract<SceneNode, { kind: "settlers-board" }>["roads"],
   ports: NonNullable<Extract<SceneNode, { kind: "settlers-board" }>["ports"]> = [],
   opts: {
+    robber?: string;
     targets?: NonNullable<Extract<SceneNode, { kind: "settlers-board" }>["targets"]>;
     width?: number;
     height?: number;
