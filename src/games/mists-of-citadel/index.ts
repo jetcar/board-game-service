@@ -7,7 +7,6 @@ import { button, column, image, meeple, row, stack, text, zoomView } from "../..
 import { ATLAS_COLS, ATLAS_ROWS, TILES, type TileKind } from "./tiles.js";
 import {
   DIRS,
-  GRID_SIZE,
   LEVELS,
   PLAYER_COLORS,
   START_ORIGIN,
@@ -98,21 +97,28 @@ function boardBounds(s: State): { minX: number; maxX: number; minY: number; maxY
     if (y > maxY) maxY = y;
   }
   // Keep 1 empty ring around placed tiles so legal frontier is visible on TV
-  minX = Math.max(0, minX - 1);
-  maxX = Math.min(GRID_SIZE - 1, maxX + 1);
-  minY = Math.max(0, minY - 1);
-  maxY = Math.min(GRID_SIZE - 1, maxY + 1);
+  minX -= 1;
+  maxX += 1;
+  minY -= 1;
+  maxY += 1;
   // Ensure at least 7x7 so the TV layout feels balanced from turn 1
-  while (maxX - minX + 1 < 7 && (minX > 0 || maxX < GRID_SIZE - 1)) {
-    if (minX > 0) minX--;
-    if (maxX - minX + 1 < 7 && maxX < GRID_SIZE - 1) maxX++;
+  while (maxX - minX + 1 < 7) {
+    minX--;
+    if (maxX - minX + 1 < 7) maxX++;
   }
-  while (maxY - minY + 1 < 7 && (minY > 0 || maxY < GRID_SIZE - 1)) {
-    if (minY > 0) minY--;
-    if (maxY - minY + 1 < 7 && maxY < GRID_SIZE - 1) maxY++;
+  while (maxY - minY + 1 < 7) {
+    minY--;
+    if (maxY - minY + 1 < 7) maxY++;
   }
   const span = Math.max(maxX - minX + 1, maxY - minY + 1);
-  const cellSize = span <= 7 ? 68 : span <= 9 ? 58 : span <= 11 ? 50 : span <= 13 ? 44 : span <= 15 ? 38 : span <= 17 ? 34 : 30;
+  const cellSize =
+    span <= 7 ? 68
+    : span <= 9 ? 58
+    : span <= 11 ? 50
+    : span <= 13 ? 44
+    : span <= 15 ? 38
+    : span <= 17 ? 34
+    : Math.max(16, Math.floor(570 / span));
   return { minX, maxX, minY, maxY, cellSize };
 }
 
@@ -323,7 +329,7 @@ export const game: Game<State> = {
 
     if (s.phase === "place") {
       if (a.type === "select-cell" && s.current) {
-        const m = String(a.payload ?? "").match(/^(\d+),(\d+)$/);
+        const m = String(a.payload ?? "").match(/^(-?\d+),(-?\d+)$/);
         if (!m) return;
         const x = Number(m[1]);
         const y = Number(m[2]);
@@ -405,7 +411,7 @@ export const game: Game<State> = {
         return;
       }
       if (a.type === "place") {
-        const m = String(a.payload ?? "").match(/^(\d+),(\d+),(\d+)$/);
+        const m = String(a.payload ?? "").match(/^(-?\d+),(-?\d+),(\d+)$/);
         if (!m) return;
         s.draft = null;
         applyPlacement(s, Number(m[1]), Number(m[2]), Number(m[3]));

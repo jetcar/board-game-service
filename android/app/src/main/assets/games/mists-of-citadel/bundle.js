@@ -117,7 +117,6 @@
   }
 
   // src/games/mists-of-citadel/rules.ts
-  var GRID_SIZE = 19;
   var START_ORIGIN = 8;
   var DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
   var PLAYER_COLORS = ["#EF4444", "#3B82F6", "#FACC15", "#22C55E", "#C084FC"];
@@ -131,7 +130,7 @@
   };
   var key = (x, y) => `${x},${y}`;
   var parseKey = (k) => k.split(",").map(Number);
-  var coordLabel = (x, y) => `${String.fromCharCode(65 + x)}${y + 1}`;
+  var coordLabel = (x, y) => x >= 0 && x < 26 && y >= 0 ? `${String.fromCharCode(65 + x)}${y + 1}` : `(${x},${y})`;
   var tr = (s, ru, en) => s.language === "en" ? en : ru;
   function localDir(worldDir, rot) {
     return (worldDir - rot + 4) % 4;
@@ -253,8 +252,8 @@
     drawNextTile(s);
   }
   function isLegalPlacement(s, x, y, kind, rot) {
+    if (!Number.isInteger(x) || !Number.isInteger(y)) return false;
     if (!Number.isInteger(rot) || rot < 0 || rot > 3) return false;
-    if (x < 0 || y < 0 || x >= GRID_SIZE || y >= GRID_SIZE) return false;
     if (tileAt(s, x, y)) return false;
     let touches = false;
     for (let d = 0; d < 4; d++) {
@@ -346,7 +345,7 @@
       const [x, y] = parseKey(k);
       for (const [dx, dy] of DIRS) {
         const nx = x + dx, ny = y + dy;
-        if (nx >= 0 && ny >= 0 && nx < GRID_SIZE && ny < GRID_SIZE && !tileAt(s, nx, ny)) {
+        if (!tileAt(s, nx, ny)) {
           candidates.add(key(nx, ny));
         }
       }
@@ -794,20 +793,20 @@
       if (y < minY) minY = y;
       if (y > maxY) maxY = y;
     }
-    minX = Math.max(0, minX - 1);
-    maxX = Math.min(GRID_SIZE - 1, maxX + 1);
-    minY = Math.max(0, minY - 1);
-    maxY = Math.min(GRID_SIZE - 1, maxY + 1);
-    while (maxX - minX + 1 < 7 && (minX > 0 || maxX < GRID_SIZE - 1)) {
-      if (minX > 0) minX--;
-      if (maxX - minX + 1 < 7 && maxX < GRID_SIZE - 1) maxX++;
+    minX -= 1;
+    maxX += 1;
+    minY -= 1;
+    maxY += 1;
+    while (maxX - minX + 1 < 7) {
+      minX--;
+      if (maxX - minX + 1 < 7) maxX++;
     }
-    while (maxY - minY + 1 < 7 && (minY > 0 || maxY < GRID_SIZE - 1)) {
-      if (minY > 0) minY--;
-      if (maxY - minY + 1 < 7 && maxY < GRID_SIZE - 1) maxY++;
+    while (maxY - minY + 1 < 7) {
+      minY--;
+      if (maxY - minY + 1 < 7) maxY++;
     }
     const span = Math.max(maxX - minX + 1, maxY - minY + 1);
-    const cellSize = span <= 7 ? 68 : span <= 9 ? 58 : span <= 11 ? 50 : span <= 13 ? 44 : span <= 15 ? 38 : span <= 17 ? 34 : 30;
+    const cellSize = span <= 7 ? 68 : span <= 9 ? 58 : span <= 11 ? 50 : span <= 13 ? 44 : span <= 15 ? 38 : span <= 17 ? 34 : Math.max(16, Math.floor(570 / span));
     return { minX, maxX, minY, maxY, cellSize };
   }
   function playerName(s, id) {
@@ -1001,7 +1000,7 @@
       if (a.playerId !== active) return;
       if (s.phase === "place") {
         if (a.type === "select-cell" && s.current) {
-          const m = String(a.payload ?? "").match(/^(\d+),(\d+)$/);
+          const m = String(a.payload ?? "").match(/^(-?\d+),(-?\d+)$/);
           if (!m) return;
           const x = Number(m[1]);
           const y = Number(m[2]);
@@ -1083,7 +1082,7 @@
           return;
         }
         if (a.type === "place") {
-          const m = String(a.payload ?? "").match(/^(\d+),(\d+),(\d+)$/);
+          const m = String(a.payload ?? "").match(/^(-?\d+),(-?\d+),(\d+)$/);
           if (!m) return;
           s.draft = null;
           applyPlacement(s, Number(m[1]), Number(m[2]), Number(m[3]));

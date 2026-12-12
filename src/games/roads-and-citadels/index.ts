@@ -15,7 +15,7 @@ import { special, SYMBOLS, symbolName, coordinate, fairyMeeple, detachFairy, sta
   expansionLobby, fairyButtons, portalButtons, dragonPhone } from "./expansion.js";
 type Pos = { x: number; y: number; rot: number; now: number; future: number };
 
-const SIZE = 15, CENTER = 7, DIRS: [number, number][] = [[0,-1],[1,0],[0,1],[-1,0]];
+const CENTER = 7, DIRS: [number, number][] = [[0,-1],[1,0],[0,1],[-1,0]];
 const EMPTY_TILE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==";
 const TILE_ATLAS: Partial<Record<Kind, {x:number;y:number;rotation?:number}>> = {
   start:{x:0,y:0}, city:{x:1,y:0}, cityCorner:{x:2,y:0}, cityStraight:{x:3,y:0,rotation:90},
@@ -86,7 +86,7 @@ function segmentAt(tile:Tile, feature:"road"|"city", dir:number):number {
   return SPECS[tile.kind].segments.findIndex(s=>s.feature===feature&&s.edges.includes(ROT(dir,tile.rot)));
 }
 function legal(s:State,x:number,y:number,kind:Kind,rot:number):boolean {
-  if(!Number.isInteger(rot)||rot<0||rot>3||x<0||y<0||x>=SIZE||y>=SIZE||tileAt(s,x,y))return false;
+  if(!Number.isInteger(x)||!Number.isInteger(y)||!Number.isInteger(rot)||rot<0||rot>3||tileAt(s,x,y))return false;
   let touches=false;const candidate:Tile={kind,rot,meeples:[]};
   for(let d=0;d<4;d++){const[dx,dy]=DIRS[d],n=tileAt(s,x+dx,y+dy);if(!n)continue;touches=true;if(!edgesMatch(candidate.kind,candidate.rot,n.kind,n.rot,d))return false;}
   return touches;
@@ -147,13 +147,15 @@ function featureClaimsForDraft(s:State,x:number,y:number,kind:Kind,rot:number){
   const next:State={...s,board:{...s.board,[key(x,y)]:{kind,rot,meeples:[]}},pending:{x,y,kind,rot}};
   return featureClaims(next,x,y);
 }
-function boardBounds(s:State):{minX:number;maxX:number;minY:number;maxY:number}{
+function boardBounds(s:State):{minX:number;maxX:number;minY:number;maxY:number;cellSize:number}{
   let minX=CENTER,maxX=CENTER,minY=CENTER,maxY=CENTER;
   for(const k of Object.keys(s.board)){const[x,y]=parse(k);if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;}
-  minX=Math.max(0,minX-1);maxX=Math.min(SIZE-1,maxX+1);minY=Math.max(0,minY-1);maxY=Math.min(SIZE-1,maxY+1);
-  while(maxX-minX+1<7&&(minX>0||maxX<SIZE-1)){if(minX>0)minX--;if(maxX-minX+1<7&&maxX<SIZE-1)maxX++;}
-  while(maxY-minY+1<7&&(minY>0||maxY<SIZE-1)){if(minY>0)minY--;if(maxY-minY+1<7&&maxY<SIZE-1)maxY++;}
-  return{minX,maxX,minY,maxY};
+  minX-=1;maxX+=1;minY-=1;maxY+=1;
+  while(maxX-minX+1<7){minX--;if(maxX-minX+1<7)maxX++;}
+  while(maxY-minY+1<7){minY--;if(maxY-minY+1<7)maxY++;}
+  const span=Math.max(maxX-minX+1,maxY-minY+1);
+  const cellSize=span<=7?68:span<=9?58:span<=11?50:span<=13?44:span<=15?38:span<=17?34:Math.max(16,Math.floor(570/span));
+  return{minX,maxX,minY,maxY,cellSize};
 }
 function renderPhoneBoard(s:State,activePid:string,opts:Pos[]):SceneNode{
   const{minX,maxX,minY,maxY}=boardBounds(s),cellSize=48,activeRot=s.draft?s.draft.rot:(s.previewRot??0);
@@ -284,7 +286,7 @@ export const game: Game<State> = {
     };
     if(s.phase==="place"&&s.current){
       if(a.type==="select-cell"){
-        const m=String(a.payload??"").match(/^(\d+),(\d+)$/);if(!m)return;
+        const m=String(a.payload??"").match(/^(-?\d+),(-?\d+)$/);if(!m)return;
         const x=+m[1],y=+m[2],legalRots=[0,1,2,3].filter(r=>legal(s,x,y,s.current!,r));
         if(!legalRots.length)return;
         const curRot=s.previewRot??0,rot=legalRots.includes(curRot)?curRot:legalRots[0];
@@ -331,7 +333,7 @@ export const game: Game<State> = {
       const page=Number(a.payload);if(Number.isInteger(page)&&page>=0&&page<Math.ceil(options(s).length/5))s.page=page;return;
     }
     if(a.type==="place"&&s.phase==="place"&&s.current){
-      const m=String(a.payload??"").match(/^(\d+),(\d+),(\d+)$/);if(!m)return;
+      const m=String(a.payload??"").match(/^(-?\d+),(-?\d+),(\d+)$/);if(!m)return;
       s.draft=null;commitTile(+m[1],+m[2],+m[3]);return;
     }
     if(s.phase==="princess"){
@@ -397,7 +399,8 @@ export const game: Game<State> = {
         if(draft){
           const optInfo=opts.find(o=>o.x===draft.x&&o.y===draft.y&&o.rot===draft.rot);
           const hint=optInfo?tr(s, ` · сейчас ${optInfo.now} · потенциал ${optInfo.future}`, ` · now ${optInfo.now} · potential ${optInfo.future}`):"";
-          nodes.push(text(tr(s, `Выбрано: ${String.fromCharCode(65+draft.x)}${draft.y+1} · ${draft.rot*90}°${hint}`, `Selected: ${String.fromCharCode(65+draft.x)}${draft.y+1} · ${draft.rot*90}°${hint}`),{size:"m",weight:"bold",color:"#FACC15"}));
+          const draftCoord=coordinate(key(draft.x,draft.y));
+          nodes.push(text(tr(s, `Выбрано: ${draftCoord} · ${draft.rot*90}°${hint}`, `Selected: ${draftCoord} · ${draft.rot*90}°${hint}`),{size:"m",weight:"bold",color:"#FACC15"}));
           const isPrincessTile=s.expansion&&special(s.current)?.symbol==="princess"&&princessTargets(s,component).length>0;
           const claims=!isPrincessTile&&countMeeples(s,active)<7?featureClaimsForDraft(s,draft.x,draft.y,s.current,draft.rot):[];
           if(claims.length>0){
@@ -413,7 +416,7 @@ export const game: Game<State> = {
       }
       const claims=countMeeples(s,active)<7?featureClaimsForDraft(s,draft.x,draft.y,s.current,draft.rot):[];
       return[
-        text(tr(s, `Куда поставить мипла на ${String.fromCharCode(65+draft.x)}${draft.y+1}?`, `Where to place meeple at ${String.fromCharCode(65+draft.x)}${draft.y+1}?`),{size:"m",weight:"bold",color:"#FACC15"}),
+        text(tr(s, `Куда поставить мипла на ${coordinate(key(draft.x,draft.y))}?`, `Where to place meeple at ${coordinate(key(draft.x,draft.y))}?`),{size:"m",weight:"bold",color:"#FACC15"}),
         ...claims.map(c=>{
           const selected=draft.claim&&draft.claim!=="skip"&&draft.claim.feature===c.feature&&draft.claim.segment===c.segment;
           return button(tr(s, `Занять ${c.label}`, `Claim ${c.label}`),"select-claim",{payload:`${c.feature}:${c.segment}`,variant:selected?"primary":"ghost"});
@@ -441,14 +444,15 @@ export const game: Game<State> = {
       ...s.order.map(id=>text(tr(s, `${playerName(s,id)} — ${s.scores[id]??0} очков · ${Math.max(0,7-countMeeples(s,id))} миплов`, `${playerName(s,id)} — ${s.scores[id]??0} points · ${Math.max(0,7-countMeeples(s,id))} meeples`),{weight:id===active?"bold":"normal"})),
       text(tr(s, "Дорога: 1/тайл · город: 2/тайл + гербы · монастырь: до 9 · поле: 3 за завершённый город в конце игры", "Road: 1/tile · city: 2/tile + shields · monastery: up to 9 · field: 3 per completed city at game end"),{size:"s",color:"#AAB6C8"})
     ],{gap:10});
+    const{minX,maxX,minY,maxY,cellSize}=boardBounds(s);
     const boardNodes:SceneNode[]=[];
-    for(let y=0;y<SIZE;y++){
+    for(let y=minY;y<=maxY;y++){
       const cells:SceneNode[]=[];
-      for(let x=0;x<SIZE;x++){
-        const tile=tileAt(s,x,y),k=key(x,y),art=tile?tileImage(tile.kind,44,44,tile.rot*90):image("empty",{width:44,height:44,borderColor:"#000000",borderWidth:1});
+      for(let x=minX;x<=maxX;x++){
+        const tile=tileAt(s,x,y),k=key(x,y),art=tile?tileImage(tile.kind,cellSize,cellSize,tile.rot*90):image("empty",{width:cellSize,height:cellSize,borderColor:"#000000",borderWidth:1});
         const layers:SceneNode[]=[art];
         if(tile)for(const m of tile.meeples){const color=COLORS[s.order.indexOf(m.player)%COLORS.length]??"#A3A3A3";layers.push(meeple(color,{role:meepleRole(m.feature),...meepleOffset(tile,m)}));}
-        if(s.dragon===k)layers.push(expansionMarker("dragonPiece",44,44)!);
+        if(s.dragon===k)layers.push(expansionMarker("dragonPiece",cellSize,cellSize)!);
         if(s.fairy?.tile===k)layers.push(text("🧚",{size:"m"}));
         cells.push(layers.length===1?art:stack(layers));
       }

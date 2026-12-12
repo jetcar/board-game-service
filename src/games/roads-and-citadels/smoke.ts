@@ -74,20 +74,24 @@ function assertSuggestionsMatchEdges(rt:any,playerId:string):void{
 }
 function publicGrid(node:SceneNode):any{
   function findGrid(child:any):any {
-    if(child.kind==="column"&&child.children?.length===15&&child.children.every((row:any)=>row.kind==="row"&&row.children?.length===15))return child;
+    if(child.kind==="column"&&child.children?.length>=7&&child.children.every((row:any)=>row.kind==="row"&&row.children?.length>=7))return child;
     for(const nested of child.children??[]){const found=findGrid(nested);if(found)return found;}
   }
   const board=findGrid(node);
-  assert.ok(board,"TV scene contains the fixed 15 by 15 board");
-  assert.equal(board.children.length,15,"board height stays fixed");
-  for(const gridRow of board.children)assert.equal(gridRow.children.length,15,"board width stays fixed");
+  assert.ok(board,"TV scene contains the bounded growing board");
+  assert.ok(board.children.length>=7,"board height is at least 7");
+  const width=board.children[0].children.length;
+  assert.ok(width>=7,"board width is at least 7");
+  for(const gridRow of board.children)assert.equal(gridRow.children.length,width,"every board row has equal width");
   return board.children;
 }
 const initialGrid=publicGrid(snapshot.public);
-assert.equal(initialGrid[7].children[7].asset,"tiles","start tile stays in the center and uses the reviewed atlas");
-assert.deepEqual(initialGrid[7].children[7].crop,{x:0,y:0,width:.25,height:.25},"the start tile uses its new reviewed atlas cell");
-assert.equal(initialGrid.flatMap((gridRow:any)=>gridRow.children).length,225,"every coordinate keeps a standard tile slot");
-assert.ok(initialGrid.flatMap((gridRow:any)=>gridRow.children).every((cell:any)=>cell.kind==="image"&&cell.width===44&&cell.height===44),"every fixed slot is a full-size tile without gutter markers");
+assert.equal(initialGrid.length,7,"initial board height is 7");
+assert.equal(initialGrid[0].children.length,7,"initial board width is 7");
+assert.equal(initialGrid[3].children[3].asset,"tiles","start tile stays in the center of the 7x7 view and uses the reviewed atlas");
+assert.deepEqual(initialGrid[3].children[3].crop,{x:0,y:0,width:.25,height:.25},"the start tile uses its new reviewed atlas cell");
+assert.equal(initialGrid.flatMap((gridRow:any)=>gridRow.children).length,49,"initial 7x7 view has 49 tile slots");
+assert.ok(initialGrid.flatMap((gridRow:any)=>gridRow.children).every((cell:any)=>cell.kind==="image"&&cell.width===68&&cell.height===68),"every initial slot is a 68x68 tile without gutter markers");
 assert.ok(initialGrid.flatMap((gridRow:any)=>gridRow.children).every((cell:any)=>cell.borderColor==="#000000"&&cell.borderWidth===1),"all tile slots use the requested one-pixel black border");
 assert.ok(!findTexts(snapshot.public).some(value=>value==="●"),"the board has no circular placement markers");
 assert.ok(findTexts(snapshot.public).some(value=>value.includes("очков")&&value.includes("миплов")),"the TV scoreboard shows points and each player's meeple supply");
@@ -116,7 +120,7 @@ countImages(snapshot.public,beforeImages);
 const beforeTiles=beforeImages.filter(image=>image.asset!=="empty");
 assert.equal(beforeTiles.length,1,"the initial board has one starting tile");
 assert.equal(beforeTiles[0].asset,"tiles","the initial tile uses the reviewed tile atlas");
-assert.ok(beforeImages.every(image=>image.width===44&&image.height===44),"every grid slot keeps the same larger tile dimensions");
+assert.ok(beforeImages.every(image=>image.width===68&&image.height===68),"every grid slot keeps the same tile dimensions");
 runtime.dispatch({playerId:one,type:"place",payload});
 const after=runtime.snapshot();const afterImages:Extract<SceneNode,{kind:"image"}>[]=[];countImages(after.public,afterImages);
 assert.equal(afterImages.filter(image=>image.asset!=="empty").length,beforeTiles.length+1,"suggested placement adds one illustrated tile");
@@ -193,7 +197,7 @@ for(const line of ["1. Синий — 20 очков","1. Зелёный — 20 �
   assert.ok(phoneJson.includes('"action":"rotate-left"')&&phoneJson.includes('"action":"rotate-right"'),"active phone renders left and right rotate buttons");
   const firstPlace=uxGame.getState().board;
   assert.ok(firstPlace["7,7"],"start tile exists");
-  const selectMatch=phoneJson.match(/"action":"select-cell","payload":"(\d+,\d+)"/);
+  const selectMatch=phoneJson.match(/"action":"select-cell","payload":"(-?\d+,-?\d+)"/);
   assert.ok(selectMatch,"map highlights at least one legal frontier cell");
   const cell=selectMatch[1];
   uxGame.dispatch({playerId:activeId,type:"select-cell",payload:cell});
@@ -212,6 +216,36 @@ for(const line of ["1. Синий — 20 очков","1. Зелёный — 20 �
   uxGame.dispatch({playerId:activeId,type:"confirm-turn"});
   assert.equal(uxGame.getState().draft,null,"confirm-turn clears draft");
   assert.equal(uxGame.getState().turn,turnBefore+1,"confirm-turn commits tile and advances turn");
+}
+
+// Verify board grows unboundedly past old 0..14 limits (negative and >=15 coordinates)
+{
+  const growRt=(globalThis as typeof globalThis & { __createRuntime: (seed:number)=>any }).__createRuntime(7);
+  const g1=growRt.addPlayer("Игрок 1");
+  growRt.addPlayer("Игрок 2");
+  growRt.dispatch({playerId:g1,type:"start"});
+  const gst=growRt.getState();
+  for(let x=6;x>=-1;x--)gst.board[`${x},7`]={kind:"field",rot:0,meeples:[]};
+  for(let x=8;x<=15;x++)gst.board[`${x},7`]={kind:"field",rot:0,meeples:[]};
+  gst.phase="place";
+  gst.current="field";
+  const activeG=gst.order[gst.turn%2];
+  const phoneJson=JSON.stringify(growRt.snapshot().players?.[activeG]);
+  assert.ok(phoneJson.includes('"payload":"-2,7"'),"phone offers negative x = -2 beyond old 0..14 grid");
+  assert.ok(phoneJson.includes('"payload":"16,7"'),"phone offers x = 16 beyond old 0..14 grid");
+  growRt.dispatch({playerId:activeG,type:"select-cell",payload:"-2,7"});
+  assert.equal(growRt.getState().draft?.x,-2,"select-cell accepts negative coordinates");
+  growRt.dispatch({playerId:activeG,type:"place",payload:"-2,7,0"});
+  assert.ok(growRt.getState().board["-2,7"],"place commits tile at negative x = -2");
+
+  const tvScene=growRt.snapshot().public;
+  function findExpandedCols(n:any):number{
+    if(!n||typeof n!=="object")return 0;
+    if(n.kind==="column"&&Array.isArray(n.children)&&n.children.length>=7&&n.children.every((c:any)=>c.kind==="row"&&c.children?.length>=18))return n.children[0].children.length;
+    if(Array.isArray(n.children))for(const c of n.children){const r=findExpandedCols(c);if(r>0)return r;}
+    return 0;
+  }
+  assert.equal(findExpandedCols(tvScene),20,"TV board expands to 20 columns (-3..16 including 1-cell empty ring)");
 }
 console.log("roads-and-citadels smoke: ok");
 
