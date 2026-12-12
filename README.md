@@ -63,4 +63,4 @@ Each game has its own `AGENT_PROMPT.md` so any AI agent/model can recreate it fr
 
 - **Twitter / X:** [https://x.com/sdgfasgfsa](https://x.com/sdgfasgfsa)
 - **Reddit:** [https://www.reddit.com/r/PassiTable/](https://www.reddit.com/r/PassiTable/)
-- **Facebook:** [https://www.facebook.com/photo/?fbid=122105055411573235](https://www.facebook.com/photo/?fbid=122105055411573235)
+- **Facebook:** [https://www.facebook.com/profile.php?id=61597197073139](https://www.facebook.com/profile.php?id=61597197073139)
