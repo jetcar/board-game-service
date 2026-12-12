@@ -14,8 +14,15 @@ export function row(
   return { kind: "row", children, ...opts };
 }
 
-export function stack(children: SceneNode[] = []): SceneNode {
-  return { kind: "stack", children };
+export function stack(children: SceneNode[] = [], opts: { action?: string; payload?: unknown; key?: string } = {}): SceneNode {
+  return { kind: "stack", children, ...opts };
+}
+
+export function zoomView(
+  child: SceneNode,
+  opts: { height?: number; minScale?: number; maxScale?: number; key?: string } = {},
+): SceneNode {
+  return { kind: "zoom-view", child, ...opts };
 }
 
 /** Local swipe navigation; does not dispatch a gameplay action. */
@@ -57,6 +64,6 @@ export function divider(): SceneNode {
   return { kind: "divider" };
 }
 
-export function image(asset: string, opts: { width: number; height: number; fit?: "contain" | "fill"; rotation?: number; crop?: { x: number; y: number; width: number; height: number }; key?: string; borderColor?: string; borderWidth?: number }): SceneNode {
+export function image(asset: string, opts: { width: number; height: number; fit?: "contain" | "fill"; rotation?: number; crop?: { x: number; y: number; width: number; height: number }; key?: string; borderColor?: string; borderWidth?: number; action?: string; payload?: unknown }): SceneNode {
   return { kind: "image", asset, ...opts };
 }

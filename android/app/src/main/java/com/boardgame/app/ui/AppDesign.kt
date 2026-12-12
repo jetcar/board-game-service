@@ -1,8 +1,18 @@
 package com.boardgame.app.ui
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import com.boardgame.app.BuildConfig
@@ -116,6 +126,88 @@ fun ChoiceCard(icon: String, title: String, description: String, onClick: () -> 
                 Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text("›", color = MaterialTheme.colorScheme.secondary, fontSize = 32.sp)
+        }
+    }
+}
+
+@Composable
+fun GameIconTile(
+    icon: String,
+    iconAssetPath: String?,
+    title: String,
+    players: String,
+    onFocused: () -> Unit = {},
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val interactions = remember { MutableInteractionSource() }
+    val focused by interactions.collectIsFocusedAsState()
+    val highlighted = focused && BuildConfig.APP_DEVICE_TYPE == "tv"
+    if (focused) onFocused()
+    val bitmap = remember(iconAssetPath) {
+        iconAssetPath?.let { path ->
+            runCatching { context.assets.open(path).use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull()
+        }
+    }
+    Card(
+        onClick = onClick,
+        interactionSource = interactions,
+        modifier = modifier,
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (highlighted) TvFocus else MaterialTheme.colorScheme.surface,
+            contentColor = if (highlighted) Ink else Ivory,
+        ),
+        border = BorderStroke(if (highlighted) 4.dp else 1.5.dp, if (highlighted) Color.White else Color(0xFF314157)),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = title,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(icon, fontSize = 44.sp)
+                        }
+                    }
+                }
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Surface(
+                color = if (highlighted) Ink.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(50),
+            ) {
+                Text(
+                    text = players,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp),
+                    color = if (highlighted) Ink else Muted,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

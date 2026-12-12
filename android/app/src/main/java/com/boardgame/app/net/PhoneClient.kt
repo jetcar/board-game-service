@@ -155,9 +155,16 @@ class PhoneClient(
     }
 
     private fun sendHello() {
-        val hello = JSONObject().put("type", "hello").put("role", "phone").put("room", roomCode).put("name", name).toString()
+        val hello = JSONObject()
+            .put("type", "hello")
+            .put("role", "phone")
+            .put("room", roomCode)
+            .put("name", name)
+            .toString()
         sendApp(hello)
     }
+
+    fun isOpen(): Boolean = !closed && ws?.isOpen == true
 
     private fun handleAppMessage(message: String) {
         val msg = JSONObject(message)

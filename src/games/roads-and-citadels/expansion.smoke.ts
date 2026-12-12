@@ -18,8 +18,27 @@ const count = (values: readonly Kind[], symbol: SymbolName) => values.filter(k =
 function buttons(node: SceneNode | undefined, out: Button[] = []): Button[] {
   if (!node) return out;
   if (node.kind === "button") out.push(node);
+  else if (node.kind === "zoom-view") buttons(node.child, out);
   else if ("children" in node) node.children?.forEach(child => buttons(child, out));
   return out;
+}
+function interactiveNodes(node: SceneNode | undefined, out: { action: string; payload?: unknown }[] = []): typeof out {
+  if (!node) return out;
+  if ((node.kind === "button" || node.kind === "stack" || node.kind === "image") && node.action && !("disabled" in node && node.disabled)) {
+    out.push({ action: node.action, payload: node.payload });
+  }
+  if (node.kind === "zoom-view") interactiveNodes(node.child, out);
+  else if ("children" in node) node.children?.forEach(child => interactiveNodes(child, out));
+  return out;
+}
+function firstLegalRotation(s: any, x: number, y: number): number {
+  for (let rot = 0; rot < 4; rot++) {
+    if (directions.every(([dx, dy], side) => {
+      const n = s.board[`${x + dx},${y + dy}`];
+      return !n || edgesMatch(s.current, rot, n.kind, n.rot, side);
+    })) return rot;
+  }
+  throw new Error(`No legal rotation at ${x},${y}`);
 }
 function actions(rt: any, player: string): Button[] {
   const scene = rt.snapshot().players?.[player];
@@ -27,6 +46,12 @@ function actions(rt: any, player: string): Button[] {
   return buttons(scene);
 }
 function action(rt: any, player: string, type: string): Button {
+  if (type === "place") {
+    const cell = interactiveNodes(rt.snapshot().players?.[player]).find(b => b.action === "select-cell");
+    assert.ok(cell, `${player} receives enabled place/select-cell action in ${rt.getState().phase}`);
+    const [cx, cy] = String(cell.payload).split(",").map(Number);
+    return { kind: "button", label: "place", action: "place", payload: `${cx},${cy},${firstLegalRotation(rt.getState(), cx, cy)}` };
+  }
   const button = actions(rt, player).find(b => b.action === type && !b.disabled);
   assert.ok(button, `${player} receives enabled ${type} action in ${rt.getState().phase}`);
   return button;
@@ -64,18 +89,22 @@ function fixtureClaim(rt: any, player: string, kind: Kind, key: string): void {
 }
 function assertOptionsMatchEdges(rt: any, player: string): void {
   const s = rt.getState();
-  for (const b of actions(rt, player).filter(b => b.action === "place")) {
-    const [x, y, rotation] = String(b.payload).split(",").map(Number);
-    assert.ok(Number.isInteger(x) && Number.isInteger(y) && Number.isInteger(rotation) && rotation >= 0 && rotation < 4);
+  const scene = rt.snapshot().players?.[player];
+  for (const b of interactiveNodes(scene).filter(b => b.action === "select-cell")) {
+    const [x, y] = String(b.payload).split(",").map(Number);
+    assert.ok(Number.isInteger(x) && Number.isInteger(y));
     assert.ok(!s.board[`${x},${y}`], "suggested tile is empty");
     let neighbors = 0;
     for (let side = 0; side < 4; side++) {
       const [dx, dy] = directions[side], neighbor = s.board[`${x + dx},${y + dy}`];
-      if (!neighbor) continue;
-      neighbors++;
-      assert.ok(edgesMatch(s.current, rotation, neighbor.kind, neighbor.rot, side), `edge matches at ${x},${y} side ${side}`);
+      if (neighbor) neighbors++;
     }
     assert.ok(neighbors, "suggested tile touches the board");
+    const hasLegal = [0, 1, 2, 3].some(rotation => directions.every(([dx, dy], side) => {
+      const neighbor = s.board[`${x + dx},${y + dy}`];
+      return !neighbor || edgesMatch(s.current, rotation, neighbor.kind, neighbor.rot, side);
+    }));
+    assert.ok(hasLegal, `cell ${x},${y} has at least one legal rotation`);
   }
 }
 
@@ -414,8 +443,11 @@ for (const kind of Object.keys(expansion) as Kind[]) {
     const available = actions(rt, active);
     if (s.phase === "place") {
       assertOptionsMatchEdges(rt, active);
-      const placement = available.find(button => button.action === "place");
-      if (placement) send(rt, active, placement);
+      const cell = interactiveNodes(rt.snapshot().players?.[active]).find(b => b.action === "select-cell");
+      if (cell) {
+        const [cx, cy] = String(cell.payload).split(",").map(Number);
+        rt.dispatch({ playerId: active, type: "place", payload: `${cx},${cy},${firstLegalRotation(s, cx, cy)}` });
+      }
       else send(rt, active, action(rt, active, "discard"));
     } else if (s.phase === "princess") {
       send(rt, active, available.find(button => button.action === "princess-remove") ?? action(rt, active, "princess-keep"));

@@ -4,8 +4,12 @@ import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import android.os.Handler
 import android.os.Looper
+import java.util.UUID
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -72,11 +76,13 @@ private fun parseJoinContent(content: String): JoinLink? {
 @Composable
 fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val preferences = remember(context) { context.getSharedPreferences("player-profile", Context.MODE_PRIVATE) }
     var stage by remember { mutableStateOf("join") }
     var name by remember(preferences) { mutableStateOf(preferences.getString("name", "") ?: "") }
-    var host by remember { mutableStateOf("") }
-    var room by remember { mutableStateOf("") }
+    var host by remember(preferences) { mutableStateOf(preferences.getString("last-host", "") ?: "") }
+    var room by remember(preferences) { mutableStateOf(preferences.getString("last-room", "") ?: "") }
+    var savedRelay by remember(preferences) { mutableStateOf(preferences.getString("last-relay", null)) }
     var sceneJson by remember { mutableStateOf<String?>(null) }
     var assetJson by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -85,7 +91,25 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
     var showManualAddress by remember { mutableStateOf(false) }
     var connectionAttempt by remember { mutableStateOf(0) }
 
+    fun saveActiveRoom(h: String, r: String, rel: String?) {
+        preferences.edit()
+            .putString("last-host", h)
+            .putString("last-room", r)
+            .apply { if (rel != null) putString("last-relay", rel) else remove("last-relay") }
+            .apply()
+    }
+
+    fun clearActiveRoom() {
+        preferences.edit().remove("last-host").remove("last-room").remove("last-relay").apply()
+    }
+
     fun connectToRoom(hostAddress: String, roomCode: String, relayAddress: String? = null) {
+        val cleanHost = hostAddress.trim()
+        val cleanRoom = roomCode.trim().uppercase()
+        host = cleanHost
+        room = cleanRoom
+        savedRelay = relayAddress
+        saveActiveRoom(cleanHost, cleanRoom, relayAddress)
         connectionAttempt++
         val attempt = connectionAttempt
         client?.close()
@@ -95,14 +119,14 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
         stage = "connecting"
         try {
         val c = PhoneClient(
-            uri = "ws://${hostAddress.trim()}",
+            uri = "ws://$cleanHost",
             relayUri = relayAddress,
-            roomCode = roomCode.trim().uppercase(),
+            roomCode = cleanRoom,
             name = name.trim().ifBlank { "Игрок" },
             onScene = { scene -> mainHandler.post { if (attempt == connectionAttempt) { sceneJson = scene.toString(); error = null; stage = "playing" } } },
             onAssets = { assets -> mainHandler.post { if (attempt == connectionAttempt) assetJson = assets.keys().asSequence().associateWith { assets.optString(it) } } },
             onError = { e -> mainHandler.post { if (attempt == connectionAttempt) { error = e; stage = "join" } } },
-            onHostLeft = { mainHandler.post { if (attempt == connectionAttempt) { stage = "join"; sceneJson = null; error = "Связь с ТВ потеряна. Подключитесь заново." } } },
+            onHostLeft = { mainHandler.post { if (attempt == connectionAttempt) { stage = "join"; sceneJson = null; error = "Связь с ТВ прервалась. Нажмите «Вернуться в игру»." } } },
         )
         client = c
         // A QR contains the TV's LAN address. Use it immediately; relay is a bounded fallback.
@@ -134,11 +158,27 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
         connectToRoom(link.host, link.room, link.relay)
     }
 
-    DisposableEffect(Unit) {
-        onDispose { connectionAttempt++; client?.close() }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val h = preferences.getString("last-host", "").orEmpty()
+                val r = preferences.getString("last-room", "").orEmpty()
+                val rel = preferences.getString("last-relay", null)
+                if (h.isNotBlank() && r.isNotBlank() && client?.isOpen() != true) {
+                    connectToRoom(h, r, rel)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            connectionAttempt++
+            client?.close()
+        }
     }
 
     val leaveSession = {
+        clearActiveRoom()
         connectionAttempt++
         client?.close()
         client = null
@@ -169,6 +209,19 @@ fun PhoneScreen(initialJoinUri: String? = null, onBack: () -> Unit = {}) {
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                     )
+                }
+            }
+            if (host.isNotBlank() && room.isNotBlank()) {
+                Button(
+                    onClick = { connectToRoom(host, room, savedRelay) },
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.secondary,
+                        contentColor = MaterialTheme.colorScheme.onSecondary,
+                    ),
+                ) {
+                    Text("↩  Вернуться в игру ($room)")
                 }
             }
             Button(

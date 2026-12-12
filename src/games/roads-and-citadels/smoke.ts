@@ -23,7 +23,30 @@ assert.equal(snapshot.public.kind, "column");
 const own = snapshot.players?.[one];
 assert.ok(own, "active player gets a private adviser");
 function findButtons(node: SceneNode, out: Extract<SceneNode,{kind:"button"}>[]=[]): typeof out {
-  if(node.kind==="button")out.push(node);else if("children" in node)node.children?.forEach(n=>findButtons(n,out));return out;
+  if(node.kind==="button")out.push(node);
+  else if(node.kind==="zoom-view")findButtons(node.child,out);
+  else if("children" in node)node.children?.forEach(n=>findButtons(n,out));
+  return out;
+}
+function findInteractive(node: SceneNode, out: { action: string; payload?: unknown }[]=[]): typeof out {
+  if((node.kind==="button"||node.kind==="stack"||node.kind==="image")&&node.action&&!("disabled" in node && node.disabled))out.push({action:node.action,payload:node.payload});
+  if(node.kind==="zoom-view")findInteractive(node.child,out);
+  else if("children" in node)node.children?.forEach(n=>findInteractive(n,out));
+  return out;
+}
+function privateInteractive(rt:any,playerId:string):{action:string;payload?:unknown}[]{
+  const scene=rt.snapshot().players?.[playerId];assert.ok(scene,`${playerId} has a private phone screen`);return findInteractive(scene);
+}
+function firstLegalRotation(state:any,x:number,y:number):number{
+  for(let rot=0;rot<4;rot++){
+    let ok=true;
+    for(let direction=0;direction<4;direction++){
+      const [dx,dy]=directions[direction],neighbor=state.board[`${x+dx},${y+dy}`];
+      if(neighbor&&!edgesMatch(state.current,rot,neighbor.kind,neighbor.rot,direction)){ok=false;break;}
+    }
+    if(ok)return rot;
+  }
+  throw new Error(`No legal rotation at ${x},${y}`);
 }
 function privateButtons(playerId:string):Extract<SceneNode,{kind:"button"}>[]{
   const scene=runtime.snapshot().players?.[playerId];assert.ok(scene,`${playerId} has a private phone screen`);return findButtons(scene);
@@ -39,13 +62,14 @@ for(const a of kinds)for(const aRotation of [0,1,2,3])for(const b of kinds)for(c
 }
 assert.throws(()=>edgeAt("field",4,0),RangeError,"out-of-range tile rotations are rejected instead of silently indexing a missing side");
 function assertSuggestionsMatchEdges(rt:any,playerId:string):void{
-  const state=rt.getState(),actions=privateButtonsFor(rt,playerId).filter(b=>b.action==="place");
+  const state=rt.getState(),actions=privateInteractive(rt,playerId).filter(b=>b.action==="select-cell");
   for(const action of actions){
-    const [x,y,rotation]=String(action.payload).split(",").map(Number);
-    for(let direction=0;direction<4;direction++){
-      const [dx,dy]=directions[direction],neighbor=state.board[`${x+dx},${y+dy}`];if(!neighbor)continue;
-      assert.ok(edgesMatch(state.current,rotation,neighbor.kind,neighbor.rot,direction),`suggested tile edge must match at ${x},${y}, direction ${direction}`);
-    }
+    const [x,y]=String(action.payload).split(",").map(Number);
+    const hasLegal=[0,1,2,3].some(rotation=>directions.every(([dx,dy],direction)=>{
+      const neighbor=state.board[`${x+dx},${y+dy}`];
+      return !neighbor||edgesMatch(state.current,rotation,neighbor.kind,neighbor.rot,direction);
+    }));
+    assert.ok(hasLegal,`highlighted cell ${x},${y} must have at least one legal rotation`);
   }
 }
 function publicGrid(node:SceneNode):any{
@@ -81,11 +105,11 @@ for(let direction=0;direction<4&&!rejected;direction++)for(let rotation=0;rotati
   rejected=true;
 }
 assert.ok(rejected,"fixture offers a mismatched neighboring edge to reject");
-const suggestions=findButtons(own).filter(b=>b.action==="place");
-assert.ok(suggestions.length>0,"adviser lists legal placements");
-const suggestion=suggestions[0];
-const payload=String(suggestion.payload);
-const [x,y,rot]=payload.split(",").map(Number);
+const suggestions=privateInteractive(runtime,one).filter(b=>b.action==="select-cell");
+assert.ok(suggestions.length>0,"adviser highlights legal placements on the map");
+const [x,y]=String(suggestions[0].payload).split(",").map(Number);
+const rot=firstLegalRotation(runtime.getState(),x,y);
+const payload=`${x},${y},${rot}`;
 const beforeImages:Extract<SceneNode,{kind:"image"}>[]=[];
 function countImages(node:SceneNode,out:Extract<SceneNode,{kind:"image"}>[]){if(node.kind==="image")out.push(node);else if("children"in node)node.children?.forEach(n=>countImages(n,out));}
 countImages(snapshot.public,beforeImages);
@@ -100,9 +124,11 @@ const claims=privateButtons(one).filter(b=>b.action==="claim");
 assert.ok(claims.length>0,"after placing a tile, the player may claim an unoccupied feature");
 assert.ok(privateButtons(one).some(b=>b.action==="skip"),"placing a meeple is optional");
 runtime.dispatch({playerId:one,type:"skip"});
-assert.ok(privateButtons(two).some(b=>b.action==="place"),"skipping a meeple ends the turn and passes play");
-const secondPlacement=privateButtons(two).find(b=>b.action==="place");assert.ok(secondPlacement);
-runtime.dispatch({playerId:two,type:"place",payload:String(secondPlacement.payload)});
+const twoCells=privateInteractive(runtime,two).filter(b=>b.action==="select-cell");
+assert.ok(twoCells.length>0,"skipping a meeple ends the turn and passes play");
+const [tx,ty]=String(twoCells[0].payload).split(",").map(Number);
+const trot=firstLegalRotation(runtime.getState(),tx,ty);
+runtime.dispatch({playerId:two,type:"place",payload:`${tx},${ty},${trot}`});
 const secondClaims=privateButtons(two).filter(b=>b.action==="claim");assert.ok(secondClaims.length>0,"the next player can claim an available feature");
 runtime.dispatch({playerId:two,type:"claim",payload:String(secondClaims[0].payload)});
 const meepleGrid=publicGrid(runtime.snapshot().public),meepleCell=meepleGrid.flatMap((gridRow:any)=>gridRow.children).find((cell:any)=>cell.kind==="stack");
@@ -111,10 +137,10 @@ const renderedMeeple=meepleCell?.children.find((child:any)=>child.kind==="meeple
 const claimedFeature=String(secondClaims[0].payload).split(":")[0];
 assert.equal(renderedMeeple?.role,claimedFeature==="road"?"robber":claimedFeature==="field"?"farmer":"builder","followers have a distinct role for roads, fields, cities and churches");
 assert.ok(typeof renderedMeeple?.offsetX==="number"&&typeof renderedMeeple?.offsetY==="number","followers are placed on the relevant feature area within a tile");
-assert.ok(privateButtons(one).some(b=>b.action==="place"),"claiming a feature ends the turn");
+assert.ok(privateInteractive(runtime,one).some(b=>b.action==="select-cell"),"claiming a feature ends the turn");
 assert.ok(beforeImages.length>0,"TV board uses generated tile art");
 const bundledAssets=(globalThis as typeof globalThis & {__gameAssets:Record<string,string>}).__gameAssets;
-assert.deepEqual(Object.keys(bundledAssets).filter(key=>!key.startsWith("pd")).sort(),["cityRoad","empty","tiles"],"base artwork uses only reviewed atlases; expansion assets have separate names");
+assert.deepEqual(Object.keys(bundledAssets).filter(key=>!key.startsWith("pd")).sort(),["cityRoad","empty","rotateLeft","rotateRight","tiles"],"base artwork uses only reviewed atlases and rotate icons; expansion assets have separate names");
 assert.ok(Object.entries(bundledAssets).filter(([key])=>key.startsWith("pd")).every(([,data])=>data.startsWith("data:image/png;base64,")),"expansion illustrations are bundled PNG assets");
 assert.ok(bundledAssets.tiles.startsWith("data:image/png;base64,"),"the reviewed full tile atlas is bundled");
 assert.ok(bundledAssets.cityRoad.startsWith("data:image/png;base64,"),"the approved city-and-road artwork is bundled");
@@ -126,11 +152,10 @@ const participants=[red,blue,green,yellow];
 fullGame.dispatch({playerId:red,type:"start"});
 const seenKinds=new Set<string>();
 for(let turn=0;turn<90&&!fullGame.getState().done;turn++){
-  const state=fullGame.getState(),active=state.order[state.turn%state.order.length],actions=privateButtonsFor(fullGame,active);
+  const state=fullGame.getState(),active=state.order[state.turn%state.order.length],actions=privateButtonsFor(fullGame,active),cells=privateInteractive(fullGame,active).filter(b=>b.action==="select-cell");
   if(state.current)seenKinds.add(state.current);
   assertSuggestionsMatchEdges(fullGame,active);
-  const placement=actions.find(b=>b.action==="place");
-  if(placement){fullGame.dispatch({playerId:active,type:"place",payload:String(placement.payload)});const claim=privateButtonsFor(fullGame,active).find(b=>b.action==="claim");if(claim)fullGame.dispatch({playerId:active,type:"claim",payload:String(claim.payload)});else fullGame.dispatch({playerId:active,type:"skip"});}
+  if(cells.length){const[cx,cy]=String(cells[0].payload).split(",").map(Number);const crot=firstLegalRotation(state,cx,cy);fullGame.dispatch({playerId:active,type:"place",payload:`${cx},${cy},${crot}`});const claim=privateButtonsFor(fullGame,active).find(b=>b.action==="claim");if(claim)fullGame.dispatch({playerId:active,type:"claim",payload:String(claim.payload)});else fullGame.dispatch({playerId:active,type:"skip"});}
   else if(actions.some(b=>b.action==="discard"))fullGame.dispatch({playerId:active,type:"discard"});
   else throw new Error("active player has neither a legal placement nor a discard action");
 }
@@ -157,6 +182,37 @@ Object.assign(fullGame.getState().scores,{[red]:10,[blue]:20,[green]:20,[yellow]
 const tiedResults=findTexts(fullGame.snapshot().public);
 assert.ok(tiedResults.includes("Победители: Синий, Зелёный"),"equal highest scores share the win");
 for(const line of ["1. Синий — 20 очков","1. Зелёный — 20 очков","3. Красный — 10 очков","4. Жёлтый — 5 очков"])assert.ok(tiedResults.includes(line),"tied standings retain correct ranks and scores");
+// Verify staged phone turn UX: zoom-view map, rotate-left/right, select-cell, to-claim, select-claim, reset-turn, confirm-turn
+{
+  const uxGame=(globalThis as typeof globalThis & { __createRuntime: (seed:number)=>any }).__createRuntime(77);
+  const p1=uxGame.addPlayer("Игрок 1"),p2=uxGame.addPlayer("Игрок 2");
+  uxGame.dispatch({playerId:p1,type:"start"});
+  const activeId=uxGame.getState().order[uxGame.getState().turn%2];
+  const phoneJson=JSON.stringify(uxGame.snapshot().players?.[activeId]);
+  assert.ok(phoneJson.includes('"kind":"zoom-view"'),"active phone renders zoom-view map");
+  assert.ok(phoneJson.includes('"action":"rotate-left"')&&phoneJson.includes('"action":"rotate-right"'),"active phone renders left and right rotate buttons");
+  const firstPlace=uxGame.getState().board;
+  assert.ok(firstPlace["7,7"],"start tile exists");
+  const selectMatch=phoneJson.match(/"action":"select-cell","payload":"(\d+,\d+)"/);
+  assert.ok(selectMatch,"map highlights at least one legal frontier cell");
+  const cell=selectMatch[1];
+  uxGame.dispatch({playerId:activeId,type:"select-cell",payload:cell});
+  assert.ok(uxGame.getState().draft,"select-cell creates draft");
+  uxGame.dispatch({playerId:activeId,type:"rotate-left"});
+  uxGame.dispatch({playerId:activeId,type:"rotate-right"});
+  uxGame.dispatch({playerId:activeId,type:"to-claim"});
+  assert.equal(uxGame.getState().draft?.step,"claim","to-claim advances draft to meeple selection");
+  uxGame.dispatch({playerId:activeId,type:"reset-turn"});
+  assert.equal(uxGame.getState().draft,null,"reset-turn returns to start of turn");
+
+  uxGame.dispatch({playerId:activeId,type:"select-cell",payload:cell});
+  uxGame.dispatch({playerId:activeId,type:"to-claim"});
+  uxGame.dispatch({playerId:activeId,type:"select-claim",payload:"skip"});
+  const turnBefore=uxGame.getState().turn;
+  uxGame.dispatch({playerId:activeId,type:"confirm-turn"});
+  assert.equal(uxGame.getState().draft,null,"confirm-turn clears draft");
+  assert.equal(uxGame.getState().turn,turnBefore+1,"confirm-turn commits tile and advances turn");
+}
 console.log("roads-and-citadels smoke: ok");
 
 function privateButtonsFor(rt:any,playerId:string):Extract<SceneNode,{kind:"button"}>[]{

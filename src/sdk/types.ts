@@ -23,7 +23,8 @@ export type InputType = "text" | "number";
 export type SceneNode =
   | { kind: "column"; key?: string; children?: SceneNode[]; gap?: number; align?: Align }
   | { kind: "row"; key?: string; children?: SceneNode[]; gap?: number; align?: Align }
-  | { kind: "stack"; key?: string; children?: SceneNode[] }
+  | { kind: "stack"; key?: string; children?: SceneNode[]; action?: string; payload?: unknown }
+  | { kind: "zoom-view"; key?: string; child: SceneNode; height?: number; minScale?: number; maxScale?: number }
   | { kind: "card-deck"; key?: string; children?: SceneNode[] }
   | { kind: "bandit-status"; name: string; color: string; ammo: number; purses: number; jewels: number; strongboxes: number }
   | { kind: "train"; cars: { kind: "locomotive" | "wagon"; label: string; marshal: boolean; bandits: { color: string; level: "inside" | "roof" }[]; loot: { kind: "purse" | "jewel" | "strongbox"; level: "inside" | "roof"; count: number }[] }[] }
@@ -33,7 +34,7 @@ export type SceneNode =
   | { kind: "input"; key?: string; action: string; inputType?: InputType; placeholder?: string; value?: string; submitLabel?: string }
   | { kind: "spacer"; key?: string; size?: number }
   | { kind: "divider"; key?: string }
-  | { kind: "image"; key?: string; asset: string; width: number; height: number; fit?: "contain" | "fill"; rotation?: number; crop?: { x: number; y: number; width: number; height: number }; borderColor?: string; borderWidth?: number };
+  | { kind: "image"; key?: string; asset: string; width: number; height: number; fit?: "contain" | "fill"; rotation?: number; crop?: { x: number; y: number; width: number; height: number }; borderColor?: string; borderWidth?: number; action?: string; payload?: unknown };
 
 export interface RenderResult {
   /** True while gathering players; TV keeps the join QR visible. Omitted: QR remains manual. */

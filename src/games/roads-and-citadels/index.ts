@@ -1,9 +1,11 @@
 import { tr, languageScene, languageSelector } from "./language.js";
 import tileAtlas from "./assets/reviewed-tile-atlas.png";
 import cityRoadAtlas from "./assets/city-road-atlas-revised.png";
+import rotateLeftIcon from "./assets/rotate-left.png";
+import rotateRightIcon from "./assets/rotate-right.png";
 import { edgeAt, edgesMatch, TILE_EDGES, type Edge, type Kind } from "./edges.js";
 import type { Ctx, Game, PlayerInfo, RenderResult, SceneNode } from "../../sdk/types.js";
-import { button, column, image, meeple, row, stack, text } from "../../sdk/scene.js";
+import { button, column, image, meeple, row, stack, text, zoomView } from "../../sdk/scene.js";
 import type { Feature, Meeple, Tile, State, Spec } from "./model.js";
 import { EXPANSION_TILES, EXPANSION_DECK } from "./expansion-tiles.js";
 import { expansionAssets, expansionImage } from "./expansion-art.js";
@@ -141,12 +143,64 @@ function scoreCompleted(s:State):number {
   return points;
 }
 function countMeeples(s:State,pid:string):number{return Object.values(s.board).reduce((n,t)=>n+t.meeples.filter(m=>m.player===pid).length,0);}
+function featureClaimsForDraft(s:State,x:number,y:number,kind:Kind,rot:number){
+  const next:State={...s,board:{...s.board,[key(x,y)]:{kind,rot,meeples:[]}},pending:{x,y,kind,rot}};
+  return featureClaims(next,x,y);
+}
+function boardBounds(s:State):{minX:number;maxX:number;minY:number;maxY:number}{
+  let minX=CENTER,maxX=CENTER,minY=CENTER,maxY=CENTER;
+  for(const k of Object.keys(s.board)){const[x,y]=parse(k);if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;}
+  minX=Math.max(0,minX-1);maxX=Math.min(SIZE-1,maxX+1);minY=Math.max(0,minY-1);maxY=Math.min(SIZE-1,maxY+1);
+  while(maxX-minX+1<7&&(minX>0||maxX<SIZE-1)){if(minX>0)minX--;if(maxX-minX+1<7&&maxX<SIZE-1)maxX++;}
+  while(maxY-minY+1<7&&(minY>0||maxY<SIZE-1)){if(minY>0)minY--;if(maxY-minY+1<7&&maxY<SIZE-1)maxY++;}
+  return{minX,maxX,minY,maxY};
+}
+function renderPhoneBoard(s:State,activePid:string,opts:Pos[]):SceneNode{
+  const{minX,maxX,minY,maxY}=boardBounds(s),cellSize=48,activeRot=s.draft?s.draft.rot:(s.previewRot??0);
+  const byCell=new Map<string,Pos[]>();
+  for(const o of opts){const k=key(o.x,o.y),list=byCell.get(k);if(list)list.push(o);else byCell.set(k,[o]);}
+  const rows:SceneNode[]=[];
+  for(let y=minY;y<=maxY;y++){
+    const cells:SceneNode[]=[];
+    for(let x=minX;x<=maxX;x++){
+      const k=key(x,y);
+      if(s.draft&&s.draft.x===x&&s.draft.y===y&&s.current){
+        const draftTile:Tile={kind:s.current,rot:s.draft.rot,meeples:[]};
+        const layers:SceneNode[]=[tileImage(s.current,cellSize,cellSize,s.draft.rot*90),image("empty",{width:cellSize,height:cellSize,borderColor:"#FACC15",borderWidth:3})];
+        if(s.draft.claim&&s.draft.claim!=="skip"){
+          const color=COLORS[s.order.indexOf(activePid)%COLORS.length]??"#A3A3A3";
+          layers.push(meeple(color,{role:meepleRole(s.draft.claim.feature),...meepleOffset(draftTile,{player:activePid,feature:s.draft.claim.feature,segment:s.draft.claim.segment})}));
+        }
+        cells.push(stack(layers,s.draft.step==="place"?{action:"rotate-right"}:{}));
+        continue;
+      }
+      const tile=tileAt(s,x,y);
+      if(tile){
+        const layers:SceneNode[]=[tileImage(tile.kind,cellSize,cellSize,tile.rot*90)];
+        for(const m of tile.meeples){const color=COLORS[s.order.indexOf(m.player)%COLORS.length]??"#A3A3A3";layers.push(meeple(color,{role:meepleRole(m.feature),...meepleOffset(tile,m)}));}
+        if(s.dragon===k)layers.push(expansionMarker("dragonPiece",cellSize,cellSize)!);
+        if(s.fairy?.tile===k)layers.push(text("🧚",{size:"m"}));
+        cells.push(layers.length===1?layers[0]:stack(layers));
+        continue;
+      }
+      const cellOpts=s.phase==="place"&&s.draft?.step!=="claim"?byCell.get(k):undefined;
+      if(cellOpts&&cellOpts.length>0){
+        const legalAtRot=cellOpts.some(o=>o.rot===activeRot),borderColor=legalAtRot?"#22C55E":"#F59E0B";
+        cells.push(stack([image("empty",{width:cellSize,height:cellSize,borderColor,borderWidth:legalAtRot?3:2}),text(legalAtRot?"+":"↻",{size:"m",weight:"bold",color:borderColor})],{action:"select-cell",payload:`${x},${y}`}));
+        continue;
+      }
+      cells.push(image("empty",{width:cellSize,height:cellSize,borderColor:"#1E293B",borderWidth:1}));
+    }
+    rows.push(row(cells,{gap:0,align:"center"}));
+  }
+  return zoomView(column(rows,{gap:0,align:"center"}),{height:320,minScale:0.4,maxScale:3.0,key:`rc-board-${s.turn}`});
+}
 function draw(s:State,rng:()=>number){
   s.current=s.deck.shift()??null;
   while(s.expansion&&!s.dragon&&s.current&&special(s.current)?.symbol==="dragon"){
     s.deferredDragons.push(s.current);s.current=s.deck.shift()??null;
   }
-  s.phase="place";s.pending=null;s.page=0;s.portalPage=null;if(!s.current)s.done=true;
+  s.phase="place";s.pending=null;s.page=0;s.portalPage=null;s.previewRot=0;s.draft=null;if(!s.current)s.done=true;
 }
 function finalize(s:State):void {
   const seen=new Set<string>();
@@ -186,8 +240,8 @@ function finalResults(s:State):SceneNode {
 }
 
 export const game: Game<State> = {
-  id:"roads-and-citadels",title:"Дороги и города",description:"Дороги и цитадели: дороги, города, монастыри и поля. Дополнение «Принцесса и дракон» включается в лобби.",icon:"🏰",minPlayers:2,maxPlayers:5,assets:{tiles:tileAtlas,cityRoad:cityRoadAtlas,empty:EMPTY_TILE,...expansionAssets,...markerAssets},
-  setup(){const board:State["board"]={};board[key(CENTER,CENTER)]={kind:"start",rot:0,meeples:[]};return{language:"ru",board,deck:[],order:[],scores:{},names:{},turn:0,current:null,phase:"lobby",pending:null,page:0,done:false,expansion:false,deferredDragons:[],dragon:null,dragonRun:null,fairy:null,portalPage:null,event:""};},
+  id:"roads-and-citadels",title:"Дороги и города",description:"Дороги и цитадели: дороги, города, монастыри и поля. Дополнение «Принцесса и дракон» включается в лобби.",icon:"🏰",minPlayers:2,maxPlayers:5,assets:{tiles:tileAtlas,cityRoad:cityRoadAtlas,empty:EMPTY_TILE,rotateLeft:rotateLeftIcon,rotateRight:rotateRightIcon,...expansionAssets,...markerAssets},
+  setup(){const board:State["board"]={};board[key(CENTER,CENTER)]={kind:"start",rot:0,meeples:[]};return{language:"ru",board,deck:[],order:[],scores:{},names:{},turn:0,current:null,phase:"lobby",pending:null,page:0,done:false,previewRot:0,draft:null,expansion:false,deferredDragons:[],dragon:null,dragonRun:null,fairy:null,portalPage:null,event:""};},
   onJoin(ctx,p:PlayerInfo){const s=ctx.state;if(s.phase!=="lobby"||s.order.length>=5||s.order.includes(p.id))return;s.order.push(p.id);s.names[p.id]=p.name;s.scores[p.id]=0;},
   onLeave(ctx,pid){
     const s=ctx.state;if(s.done)return;
@@ -214,12 +268,8 @@ export const game: Game<State> = {
       return;
     }
     if(s.order[s.turn%s.order.length]!==a.playerId)return;
-    if(a.type==="page"&&s.phase==="place"){
-      const page=Number(a.payload);if(Number.isInteger(page)&&page>=0&&page<Math.ceil(options(s).length/5))s.page=page;return;
-    }
-    if(a.type==="place"&&s.phase==="place"&&s.current){
-      const m=String(a.payload??"").match(/^(\d+),(\d+),(\d+)$/);if(!m)return;
-      const x=+m[1],y=+m[2],rot=+m[3];if(!legal(s,x,y,s.current,rot))return;
+    const commitTile=(x:number,y:number,rot:number):boolean=>{
+      if(!s.current||!legal(s,x,y,s.current,rot))return false;
       s.board[key(x,y)]={kind:s.current,rot,meeples:[]};s.pending={x,y,kind:s.current,rot};s.phase="claim";s.portalPage=null;
       if(s.expansion){
         const symbol=special(s.current)?.symbol;
@@ -230,7 +280,59 @@ export const game: Game<State> = {
         }
         if(symbol==="princess"&&princessTargets(s,component).length)s.phase="princess";
       }
-      return;
+      return true;
+    };
+    if(s.phase==="place"&&s.current){
+      if(a.type==="select-cell"){
+        const m=String(a.payload??"").match(/^(\d+),(\d+)$/);if(!m)return;
+        const x=+m[1],y=+m[2],legalRots=[0,1,2,3].filter(r=>legal(s,x,y,s.current!,r));
+        if(!legalRots.length)return;
+        const curRot=s.previewRot??0,rot=legalRots.includes(curRot)?curRot:legalRots[0];
+        s.previewRot=rot;s.draft={x,y,rot,step:"place",claim:null};return;
+      }
+      if(a.type==="rotate"||a.type==="rotate-right"||a.type==="rotate-left"){
+        const delta=a.type==="rotate-left"?-1:1;
+        if(s.draft&&s.draft.step==="place"){
+          const legalRots=[0,1,2,3].filter(r=>legal(s,s.draft!.x,s.draft!.y,s.current!,r));
+          if(!legalRots.length)return;
+          const idx=legalRots.indexOf(s.draft.rot),nextRot=legalRots[(idx+delta+legalRots.length)%legalRots.length];
+          s.draft.rot=nextRot;s.previewRot=nextRot;
+        }else if(!s.draft){
+          s.previewRot=((s.previewRot??0)+delta+4)%4;
+        }
+        return;
+      }
+      if(a.type==="to-claim"&&s.draft){
+        if(!legal(s,s.draft.x,s.draft.y,s.current,s.draft.rot))return;
+        s.draft.step="claim";return;
+      }
+      if(a.type==="select-claim"&&s.draft&&s.draft.step==="claim"){
+        if(a.payload==="skip"){s.draft.claim="skip";return;}
+        const[feature,index]=String(a.payload??"").split(":");
+        const choice=featureClaimsForDraft(s,s.draft.x,s.draft.y,s.current,s.draft.rot).find(c=>c.feature===feature&&c.segment===Number(index));
+        if(!choice||countMeeples(s,a.playerId)>=7)return;
+        s.draft.claim={feature:choice.feature,segment:choice.segment};return;
+      }
+      if(a.type==="reset-turn"){s.draft=null;return;}
+      if(a.type==="confirm-turn"&&s.draft){
+        const{x,y,rot,claim}=s.draft;s.draft=null;
+        if(!commitTile(x,y,rot))return;
+        if((s.phase as State["phase"])==="claim"&&s.pending){
+          if(claim&&claim!=="skip"&&countMeeples(s,a.playerId)<7){
+            const valid=featureClaims(s,x,y).find(c=>c.feature===claim.feature&&c.segment===claim.segment);
+            if(valid)tileAt(s,x,y)!.meeples.push({player:a.playerId,feature:valid.feature,segment:valid.segment});
+          }
+          afterMeeple(ctx,finishTurn);
+        }
+        return;
+      }
+    }
+    if(a.type==="page"&&s.phase==="place"){
+      const page=Number(a.payload);if(Number.isInteger(page)&&page>=0&&page<Math.ceil(options(s).length/5))s.page=page;return;
+    }
+    if(a.type==="place"&&s.phase==="place"&&s.current){
+      const m=String(a.payload??"").match(/^(\d+),(\d+),(\d+)$/);if(!m)return;
+      s.draft=null;commitTile(+m[1],+m[2],+m[3]);return;
     }
     if(s.phase==="princess"){
       if(a.type==="princess-keep"){s.phase="claim";return;}
@@ -283,22 +385,59 @@ export const game: Game<State> = {
       return{lobby:true,public:languageScene(s,lobby),players};
     }
     const targets=s.phase==="claim"&&countMeeples(s,active)<7?portalTargets(s,featureClaims):[];
+    const draft=s.draft,activeRot=draft?draft.rot:(s.previewRot??0);
+    const placeControls=(():SceneNode[]=>{
+      if(!s.current||s.phase!=="place")return[];
+      if(opts.length===0)return[tileImage(s.current,72,72,0),text(tr(s, `Тайл: ${tileLabel(s,s.current)}`, `Tile: ${tileLabel(s,s.current)}`),{weight:"bold"}),button(tr(s, "Сбросить тайл", "Discard tile"),"discard")];
+      if(!draft||draft.step==="place"){
+        const nodes:SceneNode[]=[
+          row([image("rotateLeft",{width:52,height:52,action:"rotate-left"}),tileImage(s.current,68,68,activeRot*90),image("rotateRight",{width:52,height:52,action:"rotate-right"})],{gap:16,align:"center"}),
+          text(`${tileLabel(s,s.current)} · ${activeRot*90}°`,{size:"s",weight:"bold",color:"#CBD5E1"}),
+        ];
+        if(draft){
+          const optInfo=opts.find(o=>o.x===draft.x&&o.y===draft.y&&o.rot===draft.rot);
+          const hint=optInfo?tr(s, ` · сейчас ${optInfo.now} · потенциал ${optInfo.future}`, ` · now ${optInfo.now} · potential ${optInfo.future}`):"";
+          nodes.push(text(tr(s, `Выбрано: ${String.fromCharCode(65+draft.x)}${draft.y+1} · ${draft.rot*90}°${hint}`, `Selected: ${String.fromCharCode(65+draft.x)}${draft.y+1} · ${draft.rot*90}°${hint}`),{size:"m",weight:"bold",color:"#FACC15"}));
+          const isPrincessTile=s.expansion&&special(s.current)?.symbol==="princess"&&princessTargets(s,component).length>0;
+          const claims=!isPrincessTile&&countMeeples(s,active)<7?featureClaimsForDraft(s,draft.x,draft.y,s.current,draft.rot):[];
+          if(claims.length>0){
+            nodes.push(button(tr(s, "Далее: поставить мипла →", "Next: place meeple →"),"to-claim"));
+            nodes.push(row([button(tr(s, "↩ Сбросить", "↩ Reset"),"reset-turn",{variant:"ghost"}),button(tr(s, "✅ Подтвердить (без мипла)", "✅ Confirm (no meeple)"),"confirm-turn",{variant:"ghost"})],{gap:8,align:"stretch"}));
+          }else{
+            nodes.push(row([button(tr(s, "↩ Сбросить", "↩ Reset"),"reset-turn",{variant:"ghost"}),button(tr(s, "✅ Подтвердить ход", "✅ Confirm turn"),"confirm-turn")],{gap:8,align:"stretch"}));
+          }
+        }else{
+          nodes.push(text(tr(s, "Нажмите на зелёную клетку на карте (жёлтая — повернёт тайл)", "Tap a green cell on the map (amber auto-rotates)"),{size:"s",color:"#7DD3FC"}));
+        }
+        return nodes;
+      }
+      const claims=countMeeples(s,active)<7?featureClaimsForDraft(s,draft.x,draft.y,s.current,draft.rot):[];
+      return[
+        text(tr(s, `Куда поставить мипла на ${String.fromCharCode(65+draft.x)}${draft.y+1}?`, `Where to place meeple at ${String.fromCharCode(65+draft.x)}${draft.y+1}?`),{size:"m",weight:"bold",color:"#FACC15"}),
+        ...claims.map(c=>{
+          const selected=draft.claim&&draft.claim!=="skip"&&draft.claim.feature===c.feature&&draft.claim.segment===c.segment;
+          return button(tr(s, `Занять ${c.label}`, `Claim ${c.label}`),"select-claim",{payload:`${c.feature}:${c.segment}`,variant:selected?"primary":"ghost"});
+        }),
+        button(tr(s, "Не ставить мипла", "No meeple"),"select-claim",{payload:"skip",variant:draft.claim==="skip"||draft.claim===null?"primary":"ghost"}),
+        row([button(tr(s, "↩ В начало хода", "↩ Start of turn"),"reset-turn",{variant:"ghost"}),button(tr(s, "✅ Подтвердить", "✅ Confirm"),"confirm-turn")],{gap:8,align:"stretch"}),
+      ];
+    })();
     const phone=s.phase==="princess"?column([
+      renderPhoneBoard(s,active,opts),
       text(tr(s, "Принцесса", "Princess"),{size:"l",weight:"bold"}),text(tr(s, "Можно вернуть одного рыцаря из этого города. Тогда мипла и фею в этот ход ставить нельзя.", "You may return one knight from this city. If you do, you cannot place a meeple or move the fairy this turn."),{size:"s"}),
       ...princessTargets(s,component).map(t=>button(tr(s, `Вернуть: ${playerName(s,t.meeple.player)} · ${coordinate(t.tile)}`, `Return: ${playerName(s,t.meeple.player)} · ${coordinate(t.tile)}`),"princess-remove",{payload:t.payload})),
       button(tr(s, "Оставить рыцарей · поставить мипла или фею", "Keep knights · place a meeple or move the fairy"),"princess-keep"),
     ],{gap:10}):column([
       text(s.done?tr(s, "Игра завершена", "Game over"):s.phase==="claim"?tr(s, "Можно поставить мипла или пропустить", "Place a meeple or skip"):active===ctx.players.find(p=>p.id===active)?.id?tr(s, "Твой ход", "Your turn"):tr(s, "Ход соперника", "Opponent’s turn"),{size:"l",weight:"bold"}),
       text(tr(s, `Осталось тайлов: ${s.deck.length+s.deferredDragons.length+(s.phase==="place"&&s.current?1:0)} · очки: ${s.scores[active]??0} · миплов: ${Math.max(0,7-countMeeples(s,active))}/7`, `Tiles left: ${s.deck.length+s.deferredDragons.length+(s.phase==="place"&&s.current?1:0)} · points: ${s.scores[active]??0} · meeples: ${Math.max(0,7-countMeeples(s,active))}/7`),{color:"#AAB6C8"}),
+      ...(!s.done?[renderPhoneBoard(s,active,opts)]:[]),
       ...(s.expansion&&s.event?[text(s.event,{size:"s",color:"#D8B4FE"})]:[]),
       ...(s.pending&&s.phase==="claim"&&special(s.pending.kind)?[text(`${symbolName(s,special(s.pending.kind)!.symbol)} · ${coordinate(key(s.pending.x,s.pending.y))}`,{weight:"bold"})]:[]),
-      ...(s.current&&s.phase==="place"?[tileImage(s.current,120,120),text(tr(s, `Тайл: ${tileLabel(s,s.current)}`, `Tile: ${tileLabel(s,s.current)}`),{weight:"bold"}),...shown.map(p=>button(tr(s, `${String.fromCharCode(65+p.x)}${p.y+1} · ${p.rot*90}° · сейчас ${p.now} · потенциал ${p.future}`, `${String.fromCharCode(65+p.x)}${p.y+1} · ${p.rot*90}° · now ${p.now} · potential ${p.future}`),"place",{payload:`${p.x},${p.y},${p.rot}`}))]:[]),
+      ...placeControls,
       ...(s.current&&s.phase==="place"&&special(s.current)?.symbol==="dragon"?[text(tr(s, "Подсказка оценивает объекты до движения дракона.", "Estimates show features before the dragon moves."),{size:"s",color:"#AAB6C8"})]:[]),
       ...(s.phase==="claim"&&s.pending&&s.portalPage===null&&countMeeples(s,active)<7?featureClaims(s,s.pending.x,s.pending.y).map(c=>button(tr(s, `Занять ${c.label}`, `Claim ${c.label}`),"claim",{payload:`${c.feature}:${c.segment}`})):[]),
       ...portalButtons(s,targets),...fairyButtons(s,active),
       ...(s.phase==="claim"?[button(tr(s, "Не ставить мипла", "Skip meeple placement"),"skip")]:[]),
-      ...(opts.length>5&&s.phase==="place"?[row([button("←","page",{payload:String(Math.max(0,s.page-1)),disabled:s.page===0}),text(`${s.page+1}/${Math.ceil(opts.length/5)}`),button("→","page",{payload:String(s.page+1),disabled:(s.page+1)*5>=opts.length})])]:[]),
-      ...(s.current&&s.phase==="place"&&opts.length===0?[button(tr(s, "Сбросить тайл", "Discard tile"),"discard")]:[]),
       ...s.order.map(id=>text(tr(s, `${playerName(s,id)} — ${s.scores[id]??0} очков · ${Math.max(0,7-countMeeples(s,id))} миплов`, `${playerName(s,id)} — ${s.scores[id]??0} points · ${Math.max(0,7-countMeeples(s,id))} meeples`),{weight:id===active?"bold":"normal"})),
       text(tr(s, "Дорога: 1/тайл · город: 2/тайл + гербы · монастырь: до 9 · поле: 3 за завершённый город в конце игры", "Road: 1/tile · city: 2/tile + shields · monastery: up to 9 · field: 3 per completed city at game end"),{size:"s",color:"#AAB6C8"})
     ],{gap:10});
