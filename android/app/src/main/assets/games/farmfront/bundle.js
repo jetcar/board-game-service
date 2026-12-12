@@ -10,8 +10,8 @@
   function row(children = [], opts = {}) {
     return { kind: "row", children, ...opts };
   }
-  function stack(children = []) {
-    return { kind: "stack", children };
+  function stack(children = [], opts = {}) {
+    return { kind: "stack", children, ...opts };
   }
   function cardDeck(children, key) {
     return { kind: "card-deck", children, key };

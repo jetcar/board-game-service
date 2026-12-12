@@ -145,6 +145,53 @@ assert.ok(finalState.turnsPlayed >= 80, `expected long full-deck game, played ${
   assert.ok(uxRt.getState().turnsPlayed === turnsBefore + 1 || uxRt.getState().phase === "score-choice", "confirm-turn commits placement and advances turn or opens score-choice");
 }
 
+// 6. Verify board grows unboundedly past old 0..18 limits (negative and >=19 coordinates)
+{
+  const growRt = g.__createRuntime(7);
+  const p1 = growRt.addPlayer("Игрок");
+  growRt.dispatch({ playerId: p1, type: "start" });
+  const gst = growRt.getState();
+  // Extend westward with field-only tiles (T01) from (ox - 1, oy) down to x = -1
+  for (let x = ox - 1; x >= -1; x--) {
+    gst.board[key(x, oy)] = { kind: "T01", rot: 0, meeples: [], ghosts: 0 };
+  }
+  gst.phase = "place";
+  gst.current = "T01";
+  const opts = legalOptions(gst);
+  assert.ok(opts.some((o) => o.x === -2 && o.y === oy), "legalOptions includes negative x = -2 beyond old 0..18 grid");
+
+  growRt.dispatch({ playerId: p1, type: "select-cell", payload: `-2,${oy}` });
+  assert.equal(growRt.getState().draft?.x, -2, "select-cell accepts negative coordinates");
+  growRt.dispatch({ playerId: p1, type: "place", payload: `-2,${oy},0` });
+  assert.ok(growRt.getState().board[key(-2, oy)], "place commits tile at negative x = -2");
+
+  // Extend eastward past x = 18
+  for (let x = ox + 2; x <= 19; x++) {
+    growRt.getState().board[key(x, oy)] = { kind: "T01", rot: 0, meeples: [], ghosts: 0 };
+  }
+  growRt.getState().phase = "place";
+  growRt.getState().current = "T01";
+  const eastOpts = legalOptions(growRt.getState());
+  assert.ok(eastOpts.some((o) => o.x === 20 && o.y === oy), "legalOptions includes x = 20 beyond old 0..18 grid");
+
+  // Check TV scene renders expanded width (from -3 to 20 => 24 columns)
+  const tvScene = growRt.snapshot().public;
+  const firstRowCount = (function findBoardRows(n: any): number {
+    if (!n || typeof n !== "object") return 0;
+    if (n.kind === "column" && Array.isArray(n.children) && n.children.length >= 7 && n.children.every((c: any) => c.kind === "row" && c.children?.length >= 20)) {
+      return n.children[0].children.length;
+    }
+    if (Array.isArray(n.children)) {
+      for (const c of n.children) {
+        const res = findBoardRows(c);
+        if (res > 0) return res;
+      }
+    }
+    return 0;
+  })(tvScene);
+  assert.equal(firstRowCount, 24, "TV board expands to 24 columns (-3..20 including 1-cell empty ring)");
+}
+
 console.log(
   `mists-of-citadel.smoke: OK (${finalState.outcome}, score=${finalState.teamScore}/${finalState.targetScore}, turns=${finalState.turnsPlayed}, mistsClosed=${finalState.mistsClosed}, ghostsCleared=${finalState.ghostsCleared})`,
 );

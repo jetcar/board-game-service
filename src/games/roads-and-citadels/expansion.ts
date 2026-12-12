@@ -13,7 +13,7 @@ export const SYMBOL_NAMES = { volcano: "Вулкан", dragon: "Дракон", p
 export const symbolName = (s: State, symbol: keyof typeof SYMBOL_NAMES) => tr(s, SYMBOL_NAMES[symbol], { volcano: "Volcano", dragon: "Dragon", princess: "Princess", portal: "Portal" }[symbol]);
 export const coordinate = (k: string) => {
   const [x, y] = k.split(",").map(Number);
-  return `${String.fromCharCode(65 + x)}${y + 1}`;
+  return x >= 0 && x < 26 && y >= 0 ? `${String.fromCharCode(65 + x)}${y + 1}` : `(${x},${y})`;
 };
 
 export function fairyMeeple(s: State): Meeple | undefined {

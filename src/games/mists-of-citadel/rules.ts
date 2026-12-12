@@ -1,7 +1,6 @@
 import { TILES, buildDeck, type Edge, type FeatureKind, type TileKind } from "./tiles.js";
 
-export const GRID_SIZE = 19;
-export const START_ORIGIN = 8; // 2x2 starting tile sits at (8,8)..(9,9) in the center of 19x19
+export const START_ORIGIN = 8; // 2x2 starting tile sits at (8,8)..(9,9)
 export const DIRS: readonly [number, number][] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 export const PLAYER_COLORS = ["#EF4444", "#3B82F6", "#FACC15", "#22C55E", "#C084FC"];
 
@@ -90,7 +89,8 @@ export interface State {
 
 export const key = (x: number, y: number): string => `${x},${y}`;
 export const parseKey = (k: string): [number, number] => k.split(",").map(Number) as [number, number];
-export const coordLabel = (x: number, y: number): string => `${String.fromCharCode(65 + x)}${y + 1}`;
+export const coordLabel = (x: number, y: number): string =>
+  x >= 0 && x < 26 && y >= 0 ? `${String.fromCharCode(65 + x)}${y + 1}` : `(${x},${y})`;
 export const tr = (s: Pick<State, "language">, ru: string, en: string): string => (s.language === "en" ? en : ru);
 
 export function localDir(worldDir: number, rot: number): number {
@@ -142,7 +142,7 @@ export function shuffle<T>(items: T[], rng: () => number): T[] {
 }
 
 export function createInitialBoard(): Record<string, BoardTile> {
-  // 2x2 Starting Tile placed at center (8,8)..(9,9) on the 19x19 grid.
+  // 2x2 Starting Tile placed at (8,8)..(9,9).
   // Per official rules, 3 initial ghosts start on the mist of the starting tile (S3).
   const board: Record<string, BoardTile> = {};
   board[key(START_ORIGIN, START_ORIGIN)] = { kind: "S1", rot: 0, meeples: [], ghosts: 0 };
@@ -229,8 +229,8 @@ export function startGame(s: State, rng: () => number): void {
 }
 
 export function isLegalPlacement(s: State, x: number, y: number, kind: TileKind, rot: number): boolean {
+  if (!Number.isInteger(x) || !Number.isInteger(y)) return false;
   if (!Number.isInteger(rot) || rot < 0 || rot > 3) return false;
-  if (x < 0 || y < 0 || x >= GRID_SIZE || y >= GRID_SIZE) return false;
   if (tileAt(s, x, y)) return false;
   let touches = false;
   for (let d = 0; d < 4; d++) {
@@ -353,7 +353,7 @@ export function legalOptions(s: State): PlacementOption[] {
     const [x, y] = parseKey(k);
     for (const [dx, dy] of DIRS) {
       const nx = x + dx, ny = y + dy;
-      if (nx >= 0 && ny >= 0 && nx < GRID_SIZE && ny < GRID_SIZE && !tileAt(s, nx, ny)) {
+      if (!tileAt(s, nx, ny)) {
         candidates.add(key(nx, ny));
       }
     }
