@@ -4,7 +4,7 @@ use axum::{
         State,
     },
     http::StatusCode,
-    response::IntoResponse,
+    response::{Html, IntoResponse},
     routing::get,
     Router,
 };
@@ -19,6 +19,7 @@ const DEFAULT_MAX_PAYLOAD: usize = 16 * 1024 * 1024;
 const DEFAULT_MAX_PHONES: usize = 32;
 const PEER_QUEUE_CAPACITY: usize = 64;
 const JOIN_TIMEOUT: Duration = Duration::from_secs(10);
+const PLAY_HTML: &str = include_str!("play.html");
 
 #[derive(Clone)]
 struct PeerHandle {
@@ -85,6 +86,10 @@ fn is_valid_room(room: &str) -> bool {
 
 async fn health() -> impl IntoResponse {
     (StatusCode::OK, "ok")
+}
+
+async fn play_page() -> impl IntoResponse {
+    Html(PLAY_HTML)
 }
 
 async fn ws_handler(
@@ -444,6 +449,8 @@ async fn main() {
 
 fn build_app(state: Arc<AppState>) -> Router {
     Router::new()
+        .route("/", get(play_page))
+        .route("/play", get(play_page))
         .route("/health", get(health))
         .route("/relay", get(ws_handler))
         .with_state(state)
