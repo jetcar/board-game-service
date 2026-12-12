@@ -22,3 +22,7 @@ graphify-out/
 /*.png
 /*.xml
 /.*.py
+
+# Keystores
+*.jks
+*.keystore
