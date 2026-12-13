@@ -32,6 +32,7 @@ object AppStrings {
 
     private val gameTitlesEn = mapOf(
         "card-battle" to "Card Battle",
+        "coup" to "Coup",
         "crown-shards" to "Crown Shards",
         "explain-it" to "Explain It",
         "farmfront" to "Farmfront",
@@ -44,6 +45,7 @@ object AppStrings {
 
     private val gameDescriptionsEn = mapOf(
         "card-battle" to "Tactical card duels on phones with shared TV arena.",
+        "coup" to "Bluff, hidden roles, and court intrigue. Be the last player with influence.",
         "crown-shards" to "Collect crown shards across islands and outsmart rivals.",
         "explain-it" to "Explain words to your team before the timer runs out.",
         "farmfront" to "Animal uprising strategy: territories, mutations, spies, and nukes.",
