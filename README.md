@@ -1,66 +1,67 @@
-# Board Game Service
+# Passi Table
 
-Turn your **TV** into a shared game board and your **phones** (or any browser) into private controllers. No extra accounts required — players join with a room code and a unique name.
+Living-room multiplayer party games where **your TV is the shared board** and **everyone's phone is a private controller** (no app install required on phones — they join in the browser via QR code).
 
----
+## Quick Start (Android TV)
 
-## Screenshots
+1. **Download the TV APK** (`passi-table-tv.apk`) from the [GitHub Releases](https://github.com/jetcar/board-game-service/releases/latest) page.
+   - **Sideload via Downloader app (easiest on Android TV / Google TV):**
+     1. Install **Downloader** by AFTVnews from the Google Play Store on your TV.
+     2. Allow **Downloader** to install unknown apps when prompted in TV Settings.
+     3. Open **Downloader** and enter the direct `passi-table-tv.apk` release URL from [Releases](https://github.com/jetcar/board-game-service/releases/latest), then install.
+   - **Or via ADB:** `adb install -r passi-table-tv.apk`
+2. Open **Passi Table** on your TV and pick a game.
+3. Scan the QR code with any phone camera to join right in the browser (or install `passi-table-phone.apk` for native QR scanning).
 
-### TV Screen (Shared Board)
+## No TV? Play on a Laptop / Any Smart TV Browser
 
-![Midnight Express on TV](marketing/screenshots/train-en-tv.png)
+You don't need an Android TV to try Passi Table:
 
-![Mists of Citadel on TV](marketing/screenshots/mists-en-tv.png)
+```bash
+npm install
+npm start
+```
 
-### Phone Screen (Private Controller)
+1. Open `http://localhost:8080/tv` in a browser on your laptop (or connect your laptop to any Samsung / LG / Apple TV via HDMI or AirPlay/cast).
+2. Pick a game — the browser board shows a **4-letter room code** and a **phone join URL** using your laptop's LAN IP.
+3. Open that URL on phones on the same Wi-Fi network (or open `http://<laptop-ip>:8080/play` and enter the room code).
 
-<img src="marketing/screenshots/mists-en-phone.png" alt="Mists of Citadel on Phone" width="320" />
+## Building from Source (Contributors)
 
----
+### Catalog & Relay Server
 
-## What to Tell Your AI Agent
+```bash
+npm install
+npm start
+```
 
-You don't need to memorize terminal commands. Open this repo with your AI coding agent and say:
+The catalog opens at `http://localhost:8080` (TV API: `/api/games`, browser board: `/tv`, phone web client: `/play`, WebSocket relay: `/relay`). The admin token is printed to stdout on startup, or set `ADMIN_TOKEN`. Published games are stored in `game-catalog-data/` or `GAME_CATALOG_DIR`.
 
-- **Set up TV & install the app:**
-  > *"Follow `docs/setup-tv-and-phone.md` with me step by step: help me enable Developer Mode on my TV and install the TV app."*
-- **Install on Android phone too (optional — browsers work without installing):**
-  > *"Install the Phone app on my Android phone following `docs/setup-tv-and-phone.md`."*
-- **Add a brand-new game:**
-  > *"Create a new game `<game-id>` called `<Title>` with rules: `<describe rules>`. Follow `docs/03-sdk-contract.md`, add a smoke test, and verify with `npm run typecheck` and `npm run smoke`."*
-- **Recreate an existing game from scratch (or test another AI model on it):**
-  > *"Build `<game-id>` from scratch using `src/games/<game-id>/AGENT_PROMPT.md`."*
+### Android APKs (Gradle)
 
----
+```bash
+npm run bundle-games
+cd android
+./gradlew assembleTvDebug assemblePhoneDebug
+```
 
-## Included Games & Agent Prompts
+Generated APKs:
+- TV: `android/app/build/outputs/apk/tv/debug/app-tv-debug.apk`
+- Phone: `android/app/build/outputs/apk/phone/debug/app-phone-debug.apk`
 
-Each game has its own `AGENT_PROMPT.md` so any AI agent/model can recreate it from scratch (and record which model/agent created or tested it):
+## Creating & Publishing a Game
 
-| Game | Players | Agent Prompt |
-|---|---|---|
-| **Card Battle** (`card-battle`) | 2–8 | [`src/games/card-battle/AGENT_PROMPT.md`](src/games/card-battle/AGENT_PROMPT.md) |
-| **Crown Shards** (`crown-shards`) | 2–4 | [`src/games/crown-shards/AGENT_PROMPT.md`](src/games/crown-shards/AGENT_PROMPT.md) |
-| **Explain It!** (`explain-it`) | 4–12 | [`src/games/explain-it/AGENT_PROMPT.md`](src/games/explain-it/AGENT_PROMPT.md) |
-| **Majority** (`majority`) | 3–8 | [`src/games/majority/AGENT_PROMPT.md`](src/games/majority/AGENT_PROMPT.md) |
-| **Midnight Express** (`midnight-express`) | 1–4 | [`src/games/midnight-express/AGENT_PROMPT.md`](src/games/midnight-express/AGENT_PROMPT.md) |
-| **Mists of Citadel** (`mists-of-citadel`) | 1–5 | [`src/games/mists-of-citadel/AGENT_PROMPT.md`](src/games/mists-of-citadel/AGENT_PROMPT.md) |
-| **Roads & Citadels** (`roads-and-citadels`) | 2–5 | [`src/games/roads-and-citadels/AGENT_PROMPT.md`](src/games/roads-and-citadels/AGENT_PROMPT.md) |
-| **Settlers Isle** (`settlers-isle`) | 3–4 | [`src/games/settlers-isle/AGENT_PROMPT.md`](src/games/settlers-isle/AGENT_PROMPT.md) |
-| **Farmfront** (`farmfront`) | 3–4 | [`src/games/farmfront/AGENT_PROMPT.md`](src/games/farmfront/AGENT_PROMPT.md) |
+Games use the contract in [`docs/03-sdk-contract.md`](docs/03-sdk-contract.md). Scaffold a game with `npm run new-game -- <id> <title>`, bundle it with `npm run bundle-games`, and publish `bundle.js` through the catalog UI or API.
 
----
+## Verification
 
-## Guides & Docs
+```bash
+npm run typecheck
+npm run smoke
+npm run bundle-smoke
+npm run catalog-smoke
+```
 
-- **TV & Phone Setup (User + Agent):** [`docs/setup-tv-and-phone.md`](docs/setup-tv-and-phone.md)
-- **Game SDK Contract:** [`docs/03-sdk-contract.md`](docs/03-sdk-contract.md)
-- **Architecture & Distribution:** [`docs/02-architecture.md`](docs/02-architecture.md), [`docs/05-game-distribution.md`](docs/05-game-distribution.md)
+GitHub Actions runs `typecheck`, `smoke`, and `catalog-smoke` on relevant PRs/pushes, and `.github/workflows/release.yml` builds `passi-table-tv.apk` and `passi-table-phone.apk` on `v*` tags or manual dispatch.
 
----
-
-## Community & Links
-
-- **Twitter / X:** [https://x.com/sdgfasgfsa](https://x.com/sdgfasgfsa)
-- **Reddit:** [https://www.reddit.com/r/PassiTable/](https://www.reddit.com/r/PassiTable/)
-- **Facebook:** [https://www.facebook.com/profile.php?id=61597197073139](https://www.facebook.com/profile.php?id=61597197073139)
+More details on the API, publishing, and Android downloads: [`docs/05-game-distribution.md`](docs/05-game-distribution.md).

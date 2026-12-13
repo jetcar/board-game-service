@@ -1,31 +1,25 @@
-# AGENTS.md — правила для агентов
+# AGENTS.md — Agent Guidelines
 
-Этот репозиторий — платформа «ТВ + телефоны» для мультиплеерных игр. Контекст и решения —
-в `docs/`.
+This repository is **Passi Table**, a "TV as the board + phones as controllers" multiplayer game platform. Context and architectural decisions live in `docs/`.
 
-## Устройства для установки
+## Writing a Game
 
-- По умолчанию ТВ пользователя для установки — Xiaomi TV. Перед установкой проверять модель устройства, не выбирать телевизор только по доступности подключения.
-- На KIVI TV не устанавливать приложения без явного указания пользователя; если пользователь явно указал установить на KIVI TV — устанавливать после проверки модели устройства.
+- Quick start: `npm run new-game -- <id> <title>` (scaffolds from `templates/`).
+- Each game lives in `src/games/<id>/`; entry point `index.ts`, smoke test `smoke.ts`, assets in `assets/`.
+- Provide `description` / `descriptionEn`, `title` / `titleEn`, and `icon` — they appear in the catalog.
+- Use only the contract from `src/sdk/types.ts` and `src/sdk/scene.ts` (see `docs/03-sdk-contract.md`).
+- Private per-player data must go only in `render(ctx).players[pid]`, never in `public`.
+- Support `ctx.locale` (`"en"` by default, `"ru"` when Russian system locale is active).
+- Every game must have a smoke test in `src/games/<id>/smoke.ts`.
 
-## Как писать игру
-
-- Быстрый старт: `npm run new-game -- <id> <title>` (создаёт из `templates/`).
-- Каждая игра живёт в `src/games/<id>/`; точка входа `index.ts`, smoke-проверка `smoke.ts`, ресурсы — в `assets/`.
-- Указывай `description` и `icon` — они видны в каталоге.
-- Только контракт из `src/sdk/types.ts` и `src/sdk/scene.ts` (см. `docs/03-sdk-contract.md`).
-- Приватные данные — только в `render(ctx).players[pid]`, никогда в `public`.
-- Ввод — только кнопки; узла текстового ввода пока нет.
-- На каждую игру — smoke-тест `src/games/<id>/smoke.ts`.
-
-## Проверка перед завершением
+## Verification Before Finishing
 
 - `npm run typecheck`
 - `npm run smoke`
 - `npx tsx src/games/<id>/smoke.ts`
 
-## Соглашения
+## Conventions
 
-- ESM; локальные TS-импорты с расширением `.js`.
-- Не менять `src/sdk/` без обновления `docs/03-sdk-contract.md` и соответствующего ADR.
-- Игра не должна напрямую трогать fs/сеть/таймеры — только через `ctx`.
+- ESM; local TS imports must use `.js` extensions.
+- Do not modify `src/sdk/` without updating `docs/03-sdk-contract.md` and adding an ADR.
+- Games must not touch fs, network, or timers directly — only via `ctx`.

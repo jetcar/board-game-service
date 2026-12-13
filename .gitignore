@@ -30,3 +30,6 @@ relay-rs/Cargo.lock
 # Keystores
 *.jks
 *.keystore
+
+# Local-only agent instructions
+AGENTS.local.md

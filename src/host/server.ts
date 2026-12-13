@@ -1,4 +1,5 @@
 import http from "node:http";
+import { networkInterfaces } from "node:os";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { readdir, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
@@ -178,6 +179,17 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, entries);
     }
 
+    if (req.method === "GET" && path === "/api/host-info") {
+      const nets = networkInterfaces();
+      const lanIps: string[] = [];
+      for (const addrs of Object.values(nets)) {
+        for (const a of addrs ?? []) {
+          if (a.family === "IPv4" && !a.internal) lanIps.push(a.address);
+        }
+      }
+      return json(res, 200, { lanIps });
+    }
+
     if (req.method === "GET" && path === "/api/ai/status") {
       return json(res, 200, getAiStatus());
     }
@@ -349,6 +361,11 @@ const server = http.createServer(async (req, res) => {
       return res.end(body);
     }
 
+    if (req.method === "GET" && path === "/tv") {
+      const body = await readFile(join(staticDir, "tv.html"));
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+      return res.end(body);
+    }
     if (req.method === "GET" && path === "/play") {
       const body = await readFile(join(staticDir, "play.html"));
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });

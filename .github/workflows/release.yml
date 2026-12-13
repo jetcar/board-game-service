@@ -77,8 +77,8 @@ jobs:
       - name: Prepare release assets
         run: |
           mkdir -p release-assets
-          cp android/app/build/outputs/apk/tv/release/app-tv-release.apk release-assets/board-game-tv.apk
-          cp android/app/build/outputs/apk/phone/release/app-phone-release.apk release-assets/board-game-phone.apk
+          cp android/app/build/outputs/apk/tv/release/app-tv-release.apk release-assets/passi-table-tv.apk
+          cp android/app/build/outputs/apk/phone/release/app-phone-release.apk release-assets/passi-table-phone.apk
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
@@ -105,9 +105,9 @@ jobs:
         with:
           tag_name: ${{ steps.tag.outputs.name }}
           target_commitish: ${{ github.sha }}
-          name: "Board Game Service ${{ steps.tag.outputs.name }}"
+          name: "Passi Table ${{ steps.tag.outputs.name }}"
           prerelease: ${{ steps.tag.outputs.prerelease }}
           generate_release_notes: true
           files: |
-            release-assets/board-game-tv.apk
-            release-assets/board-game-phone.apk
+            release-assets/passi-table-tv.apk
+            release-assets/passi-table-phone.apk
