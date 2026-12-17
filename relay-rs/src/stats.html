@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Boardgame Relay — Статистика</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1220;
+      --card: #111827;
+      --border: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #4ade80;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px 16px 48px;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 24px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px; border-radius: 999px;
+      background: var(--card); border: 1px solid var(--border);
+      font-size: 13px; color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+    .dot.off { background: var(--warn); }
+    .section-title {
+      font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--muted); margin: 24px 0 10px;
+    }
+    .grid {
+      display: grid; gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px;
+    }
+    .label { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    .val { font-size: 28px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+    .val.accent { color: var(--accent); }
+    table {
+      width: 100%; border-collapse: collapse;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; overflow: hidden;
+    }
+    th, td {
+      padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--border);
+      font-size: 13px; font-variant-numeric: tabular-nums;
+    }
+    th { color: var(--muted); font-weight: 600; background: #0f172a; }
+    th:first-child, td:first-child { text-align: left; }
+    tr:last-child td { border-bottom: none; }
+    .empty { color: var(--muted); text-align: center; padding: 20px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Boardgame Relay · Статистика</h1>
+        <div style="color:var(--muted);font-size:13px;margin-top:4px;">relay.passi.cloud</div>
+      </div>
+      <div class="pill">
+        <span class="dot" id="redis-dot"></span>
+        <span id="status-text">Загрузка…</span>
+      </div>
+    </header>
+
+    <div class="section-title">Сейчас онлайн</div>
+    <div class="grid">
+      <div class="card"><div class="label">Активных комнат</div><div class="val accent" id="live-rooms">—</div></div>
+      <div class="card"><div class="label">Телевизоров (хосты)</div><div class="val" id="live-tvs">—</div></div>
+      <div class="card"><div class="label">Телефонов</div><div class="val" id="live-phones">—</div></div>
+      <div class="card"><div class="label">Аптайм</div><div class="val" id="live-uptime">—</div></div>
+    </div>
+
+    <div class="section-title">Всего за всё время</div>
+    <div class="grid">
+      <div class="card"><div class="label">HTTP-запросов (/play)</div><div class="val" id="tot-http">—</div></div>
+      <div class="card"><div class="label">WebSocket-подключений</div><div class="val" id="tot-ws">—</div></div>
+      <div class="card"><div class="label">Создано комнат</div><div class="val" id="tot-rooms">—</div></div>
+      <div class="card"><div class="label">Входов с ТВ</div><div class="val" id="tot-tvs">—</div></div>
+      <div class="card"><div class="label">Входов с телефонов</div><div class="val" id="tot-phones">—</div></div>
+      <div class="card"><div class="label">Переслано сообщений</div><div class="val" id="tot-msgs">—</div></div>
+      <div class="card"><div class="label">Трафик</div><div class="val" id="tot-bytes">—</div></div>
+    </div>
+
+    <div class="section-title">По дням (UTC, последние 14 дней)</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Дата</th>
+          <th>HTTP</th>
+          <th>WS</th>
+          <th>Комнат</th>
+          <th>ТВ</th>
+          <th>Телефонов</th>
+          <th>Сообщений</th>
+          <th>Трафик</th>
+        </tr>
+      </thead>
+      <tbody id="daily-body">
+        <tr><td colspan="8" class="empty">Загрузка…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const fmtNum = (n) => Number(n || 0).toLocaleString("ru-RU");
+    function fmtBytes(b) {
+      b = Number(b || 0);
+      if (b < 1024) return `${b} Б`;
+      if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} КБ`;
+      if (b < 1024 * 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(2)} МБ`;
+      return `${(b / (1024 * 1024 * 1024)).toFixed(2)} ГБ`;
+    }
+    function fmtUptime(s) {
+      s = Number(s || 0);
+      const d = Math.floor(s / 86400);
+      const h = Math.floor((s % 86400) / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      if (d > 0) return `${d}д ${h}ч`;
+      if (h > 0) return `${h}ч ${m}м`;
+      return `${m}м ${s % 60}с`;
+    }
+
+    async function refresh() {
+      try {
+        const r = await fetch("/api/stats", { cache: "no-store" });
+        const data = await r.json();
+        const l = data.live || {};
+        const t = data.totals || {};
+        document.getElementById("live-rooms").textContent = fmtNum(l.activeRooms);
+        document.getElementById("live-tvs").textContent = fmtNum(l.activeTvs);
+        document.getElementById("live-phones").textContent = fmtNum(l.activePhones);
+        document.getElementById("live-uptime").textContent = fmtUptime(l.uptimeSeconds);
+
+        document.getElementById("tot-http").textContent = fmtNum(t.httpRequests);
+        document.getElementById("tot-ws").textContent = fmtNum(t.wsConnections);
+        document.getElementById("tot-rooms").textContent = fmtNum(t.roomsCreated);
+        document.getElementById("tot-tvs").textContent = fmtNum(t.tvJoins);
+        document.getElementById("tot-phones").textContent = fmtNum(t.phoneJoins);
+        document.getElementById("tot-msgs").textContent = fmtNum(t.messagesForwarded);
+        document.getElementById("tot-bytes").textContent = fmtBytes(t.bytesForwarded);
+
+        const dot = document.getElementById("redis-dot");
+        const st = document.getElementById("status-text");
+        if (l.redisConnected) {
+          dot.classList.remove("off");
+          st.textContent = "Redis подключён · автообновление 5с";
+        } else {
+          dot.classList.add("off");
+          st.textContent = "Только в памяти · автообновление 5с";
+        }
+
+        const body = document.getElementById("daily-body");
+        const rows = data.daily || [];
+        if (!rows.length) {
+          body.innerHTML = '<tr><td colspan="8" class="empty">Пока нет данных</td></tr>';
+        } else {
+          body.innerHTML = rows.map((row) => `
+            <tr>
+              <td>${row.date}</td>
+              <td>${fmtNum(row.httpRequests)}</td>
+              <td>${fmtNum(row.wsConnections)}</td>
+              <td>${fmtNum(row.roomsCreated)}</td>
+              <td>${fmtNum(row.tvJoins)}</td>
+              <td>${fmtNum(row.phoneJoins)}</td>
+              <td>${fmtNum(row.messagesForwarded)}</td>
+              <td>${fmtBytes(row.bytesForwarded)}</td>
+            </tr>
+          `).join("");
+        }
+      } catch (e) {
+        document.getElementById("status-text").textContent = "Ошибка обновления";
+      }
+    }
+
+    refresh();
+    setInterval(refresh, 5000);
+  </script>
+</body>
+</html>
